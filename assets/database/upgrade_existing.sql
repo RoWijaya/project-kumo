@@ -84,7 +84,17 @@ SET @has_clouds_updated = (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE
 SET @sql_clouds_updated = IF(@has_clouds_updated=0, 'ALTER TABLE clouds ADD COLUMN updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP', 'SELECT "clouds.updated_at already exists" AS message');
 PREPARE stmt_cu FROM @sql_clouds_updated; EXECUTE stmt_cu; DEALLOCATE PREPARE stmt_cu;
 
--- 12. Normalize roles and mark legacy accounts as verified
+-- 12. Normalize roles. Accounts without recorded verification can use the
+-- resend-verification flow. A schema upgrade is not evidence of email ownership.
 UPDATE userdata SET role='user' WHERE role NOT IN ('user','admin','owner');
-UPDATE userdata SET email_verified_at = NOW() WHERE email_verified_at IS NULL;
 
+
+-- 13. Ensure tour_completed column exists
+SET @has_tour = (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=@db_name AND TABLE_NAME='userdata' AND COLUMN_NAME='tour_completed');
+SET @sql_tour = IF(@has_tour=0, "ALTER TABLE userdata ADD COLUMN tour_completed TINYINT(1) NOT NULL DEFAULT 0", "SELECT 'tour_completed already exists' AS message");
+PREPARE stmt_tour FROM @sql_tour; EXECUTE stmt_tour; DEALLOCATE PREPARE stmt_tour;
+
+-- 14. Ensure class_schedules has midterm and final exam date columns
+SET @has_m_start = (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=@db_name AND TABLE_NAME='class_schedules' AND COLUMN_NAME='midterm_start_date');
+SET @sql_m_start = IF(@has_m_start=0, "ALTER TABLE class_schedules ADD COLUMN midterm_start_date DATE NULL DEFAULT NULL, ADD COLUMN midterm_end_date DATE NULL DEFAULT NULL, ADD COLUMN final_start_date DATE NULL DEFAULT NULL, ADD COLUMN final_end_date DATE NULL DEFAULT NULL", "SELECT 'exam date columns exist' AS message");
+PREPARE stmt_m_start FROM @sql_m_start; EXECUTE stmt_m_start; DEALLOCATE PREPARE stmt_m_start;
