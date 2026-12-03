@@ -18,6 +18,7 @@
 Use a separate loopback MariaDB instance with its own data directory and a nonstandard port. The harness creates a uniquely named schema and removes it in a finally block. Install Python, Node, Playwright and Chrome. Set NODE_PATH if Playwright is outside the project. Set KUMO_TEST_PORT to the disposable server's port.
 
 ```powershell
+C:\xampp\php\php.exe tests/unit.php
 python tests/run_sharing.py --suite auth
 python tests/run_sharing.py --suite core
 python tests/run_sharing.py --suite sharing

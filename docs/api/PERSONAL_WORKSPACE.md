@@ -6,7 +6,7 @@ Relative paths are under the project base. Mutations use POST. Protected routes 
 |---|---|---|
 | GET Main/homepage.php | Optional cloud_id, task_filter (open/completed/all), task_sort (due/priority), note_query (title substring). | Dashboard or owned Cloud, scoped tasks and matching notes. |
 | GET Main/calendar.php | Optional month in YYYY-MM format. | HTML monthly agenda. Invalid month returns 400. Includes ranges overlapping the requested month. |
-| GET/POST Main/manage_cloud.php?id=N | GET previews dependents. POST action=rename with name, or action=delete with confirm=yes. | 303 to Cloud or parent after change. Unknown owner/ID returns 404. Occupied Cloud or invalid name returns 422. |
+| GET/POST Main/manage_cloud.php?id=N | GET previews dependents. POST action=rename with name and optional color_theme, or action=delete with confirm=yes. | 303 to Cloud or parent after change. Unknown owner/ID returns 404. Occupied Cloud or invalid name/color returns 422. Omitting color preserves the existing value. |
 | assets/backend/create_cloud.php | name, location=root/current, current_cloud_id for nested creation. | 201 JSON with id and redirect. Invalid name/location returns 422. Unavailable parent returns 403. |
 | assets/backend/add_task.php | cloud_id, submission_token, title, optional due_date, description, priority, category. | Redirect to Cloud. Duplicate token returns 409. |
 | assets/backend/update_task.php | task_id, cloud_id and editable task fields. | Redirect after scoped update. |

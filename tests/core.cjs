@@ -86,10 +86,10 @@ const { chromium } = require('playwright');
     await page.getByRole('link',{name:'Final exams'}).waitFor();
     assert.equal(await page.getByRole('link',{name:'Submit lab report'}).count(),0);
     await page.getByRole('link',{name:'Previous month'}).click();
-    if (process.env.KUMO_TEST_SCREENSHOTS) {
-      for(const width of [1280,768,390]){
-        await page.setViewportSize({width,height:844});
-        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    for(const width of [1280,768,390]){
+      await page.setViewportSize({width,height:844});
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      if (process.env.KUMO_TEST_SCREENSHOTS) {
         await page.screenshot({path:path.join(process.env.KUMO_TEST_SCREENSHOTS,'calendar-'+width+'.png')});
       }
     }
@@ -98,9 +98,11 @@ const { chromium } = require('playwright');
     await page.getByRole('link',{name:'Submit lab report'}).click();
     assert.match(page.url(),/#task-\d+$/);
     assert.equal(await page.locator(':target .task-label').innerText(),'Submit lab report');
-    await Promise.all([page.waitForNavigation(),row.getByRole('checkbox').check()]);
+    await Promise.all([page.waitForNavigation(),row.getByRole('checkbox').click()]);
     await page.getByRole('link',{name:'Completed',exact:true}).click();
-    await Promise.all([page.waitForNavigation(),row.getByRole('checkbox').uncheck()]);
+    assert.ok(await row.getByRole('checkbox').isChecked());
+    await Promise.all([page.waitForNavigation(),row.getByRole('checkbox').click()]);
+    assert.equal(await row.getByRole('checkbox').isChecked(),false);
     await row.getByRole('button',{name:/Delete/}).click();
     assert.equal(await page.locator('.task-list .task-row').count(),0);
     await get(manage);

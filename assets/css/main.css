@@ -1471,6 +1471,7 @@ img {
 .cloud-view .clouds-section { flex: none; }
 .cloud-view .task-list { display: block; max-height: none; overflow: visible; }
 .cloud-view .task-row {
+  scroll-margin-block-start: 6rem;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;

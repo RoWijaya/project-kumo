@@ -567,7 +567,8 @@ $conn->close();
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)($_SESSION['csrf_token'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
                         <input type="hidden" name="task_id" value="<?= (int)$task['id'] ?>">
                         <input type="hidden" name="cloud_id" value="<?= $currentCloudId ?>">
-                        <input type="checkbox" onChange="this.form.submit()" <?= $task['is_completed'] ? 'checked' : '' ?> aria-label="Mark task complete" />
+                        <input type="hidden" name="completed" value="<?= $task['is_completed'] ? '0' : '1' ?>">
+                        <input type="checkbox" onChange="this.form.submit()" <?= $task['is_completed'] ? 'checked' : '' ?> aria-label="<?= $task['is_completed'] ? 'Reopen task' : 'Mark task complete' ?>" />
                       </form>
                       <span class="task-label <?= $task['is_completed'] ? 'is-complete' : '' ?>"><?= htmlspecialchars((string)$task['title'], ENT_QUOTES, 'UTF-8') ?></span>
                     </div>
