@@ -134,7 +134,7 @@
       let payload;
       try { payload = await response.json(); } catch { throw new Error("Kumo returned an unexpected response. Please refresh and try again."); }
       if (payload && payload.ok && payload.redirect) {
-        window.location.href = new URL(payload.redirect, window.location.href).href;
+        window.location.href = new URL(payload.redirect, response.url).href;
         return;
       }
       const known = messages[payload?.error];
@@ -154,7 +154,7 @@
         showStatus(message, true);
         if (payload?.redirect && payload.error === "send_failed") {
           const link = document.createElement("a");
-          link.href = new URL(payload.redirect, window.location.href).href;
+          link.href = new URL(payload.redirect, response.url).href;
           link.textContent = " Open verification options.";
           status.appendChild(link);
         }
