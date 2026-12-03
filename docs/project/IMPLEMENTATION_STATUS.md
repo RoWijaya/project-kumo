@@ -3,7 +3,7 @@
 | Requirement | Design | Source | Evidence / status |
 |---|---|---|---|
 | AUTH-001 | Sign in, registration and recovery | auth/, assets/backend/login.php | VERIFIED locally for native registration, delivery to TLS test mailbox, verification, login, recovery and prior-session invalidation. Staging deliverability and Google OAuth open. |
-| ONB-001 | Setup and guided tour | Main/homepage.php, assets/JS/main.js | IN PROGRESS. Verified new-account setup entry, skip, university setup submission, generated class and automatic tour. Other setup paths need coverage. |
+| ONB-001 | Setup and guided tour | Main/homepage.php, assets/JS/main.js | IN PROGRESS. Verified new-account setup entry, skip, university and professional setup submissions, generated class/responsibility and automatic tour. Full wizard interaction across all stages needs coverage. |
 | CLOUD-001 | Manage Cloud | Main/manage_cloud.php, create_cloud.php | VERIFIED for root creation, rename, saved color, dependent-content protection, account isolation and confirmed empty deletion. |
 | DASH-001, USER-001 | Home and Settings | Main/homepage.php, save_preferences.php | IN PROGRESS. Verified appearance at fresh login and retention after widget restore. Profile settings and comprehensive responsive review remain. |
 | TASK-001 | Tasks and task details | Main/homepage.php, assets/backend/*task.php | VERIFIED locally for creation, edit, completion, filtering, reopening and deletion. |

@@ -17,6 +17,12 @@ Run the [documented local suites](../development/SETUP_AND_RELEASE.md). Screensh
 
 Actual rendered calendar: [desktop](screenshots/calendar-1280.png) and [mobile](screenshots/calendar-390.png). Both account upgrade scripts also passed a pending-account regression: importing them into the test schema left email_verified_at unset.
 
+All three browser suites passed from a clean local Git clone. The final mobile task interaction was also rerun from that clone after the completion form began posting the desired state explicitly. Professional setup generated the requested responsibility, and a saved display name appeared after a separate login. The PHP unit checks passed for empty notes, Unicode formatting, unsupported wrappers and CSRF validation. The static path check matched 90 literal asset URLs across 12 entry pages to case-sensitive Git paths.
+
+### Local volume baseline
+
+Test account with 101 Clouds, 2,000 tasks and 1,002 notes. One warm-up followed by 20 sequential loopback requests per route on PHP's development server, measuring complete HTML response receipt. Home measured 142 ms median and 174 ms p95 (79,009 bytes). The December agenda measured 37 ms median and 66 ms p95 (32,445 bytes). These figures exclude browser paint, concurrent requests, TLS to a public host and external assets. Repeat on staging before setting a performance budget.
+
 Environment: local PHP 8.2.12, disposable MariaDB database, Chrome controlled by Playwright. Two verified fixture accounts sign in with the application's login endpoint using separate cookie jars. The harness creates a new schema and drops only that schema afterward. No production credentials or personal records are required.
 
 | Case | Expected | Observed result |

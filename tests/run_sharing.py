@@ -14,7 +14,7 @@ from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
-parser.add_argument("--suite", choices=("sharing", "core", "auth"), default="sharing")
+parser.add_argument("--suite", choices=("sharing", "core", "auth", "volume"), default="sharing")
 suite = parser.parse_args().suite
 PHP = Path(os.getenv("KUMO_TEST_PHP", "C:/xampp/php/php.exe"))
 MYSQL = Path(os.getenv("KUMO_TEST_MYSQL", "C:/xampp/mysql/bin/mysql.exe"))
@@ -40,6 +40,15 @@ try:
     sql("INSERT INTO clouds(user_id,name) VALUES (1,'Private Cloud'); INSERT INTO notes(user_id,cloud_id,title,content) VALUES (1,1,'Field notes','<p>Original paragraph</p>'),(1,1,'Sibling','Private');", db)
     if suite == "core":
         sql("INSERT INTO academic_terms(user_id,cloud_id,final_start_date,final_end_date) VALUES (1,1,'2026-12-29','2027-01-04')", db)
+    if suite == "volume":
+        sql("""
+            INSERT INTO clouds(user_id,parent_id,name) SELECT 1,1,CONCAT('Study ',seq) FROM seq_1_to_100;
+            INSERT INTO tasks(user_id,cloud_id,title,due_date)
+              SELECT 1,2+MOD(seq,100),CONCAT('Assignment ',seq),DATE_ADD('2026-01-01',INTERVAL MOD(seq,365) DAY)
+              FROM seq_1_to_2000;
+            INSERT INTO notes(user_id,cloud_id,title,content)
+              SELECT 1,2+MOD(seq,100),CONCAT('Field record ',seq),REPEAT('Study entry. ',40) FROM seq_1_to_1000;
+        """, db)
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         webport = sock.getsockname()[1]

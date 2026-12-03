@@ -23,6 +23,8 @@ python tests/run_sharing.py --suite auth
 python tests/run_sharing.py --suite core
 python tests/run_sharing.py --suite sharing
 python tests/legacy_notes.py
+python tests/static_assets.py
+python tests/run_sharing.py --suite volume
 ```
 
 The auth suite requires an available local port 465, XAMPP OpenSSL and its config, generates a one-day test certificate, and trusts it only in the temporary PHP process. Its captured messages are outside the web root. The core suite takes screenshots when KUMO_TEST_SCREENSHOTS points to an existing output directory. API fixtures and mail never use production data.
