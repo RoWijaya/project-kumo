@@ -1,5 +1,9 @@
 # ☁️ Project Kumo
 
+[Kumo 2.0 requirements, architecture and release evidence](docs/README.md)
+
+For an existing MariaDB installation, apply `assets/database/note_sharing_upgrade.sql` before deploying the updated notebook or Shared notes page. It adds note revisions and invitation records. The current fresh-install schema includes these structures. See the [sharing migration and HTTP contracts](docs/architecture/NOTE_ACCESS.md).
+
 Kumo is a personal workspace that keeps notes, tasks, and plans organized into **Clouds**. A Cloud can contain nested Clouds, notes, tasks, and (for class workspaces) an automatically generated week structure.
 
 ## ✨ What's New
@@ -24,6 +28,7 @@ You can access the application directly through your browser without running a l
 3. Open phpMyAdmin and select or create the database named `users`.
 4. Import `assets/database/schema.sql` into that database for a fresh installation.
    - If you already have a Kumo `userdata` table with accounts you want to keep, **back up the database first**, then import `assets/database/upgrade_existing.sql` followed by `assets/database/schema.sql`. The migration adds the newer account columns and normalizes legacy `seller` roles; `schema.sql` creates missing feature tables without replacing the existing user table.
+   - For an existing database with the legacy `class_schedules` layout, also import `assets/database/academic_terms_upgrade.sql`. It adds current schedule fields and academic term dates while retaining the legacy columns and rows.
 5. Copy `assets/backend/config.local.example.php` to `assets/backend/config.local.php`. Set the database host, username, password, and database name to match your local MySQL setup. The default example is for a standard local XAMPP install (`127.0.0.1`, `root`, empty password, database `users`). Keep the real `config.local.php` private; it is intentionally ignored by Git.
 6. Open `http://localhost/Kumo/` in your browser and test registration, login, creating a Cloud, adding a task, and saving a note.
 
