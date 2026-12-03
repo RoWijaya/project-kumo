@@ -1,0 +1,32 @@
+body { overflow: auto; }
+.sharing {
+    width: min(100% - 2rem, 44rem);
+    margin: 3rem auto;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+}
+.sharing h1 { margin: 1.5rem 0; }
+.sharing h2 { margin: 2rem 0 1rem; }
+.sharing section { padding: 1rem 0; border-top: 1px solid var(--line); }
+.sharing p { margin-block: .75rem; }
+.sharing a { color: var(--accent); text-decoration: underline; }
+.sharing form { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; }
+.sharing label { display: grid; gap: .4rem; }
+.sharing input, .sharing select, .sharing button {
+    font: inherit;
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: .65rem;
+    min-height: 44px;
+    padding: .5rem .8rem;
+}
+.sharing button { cursor: pointer; }
+.sharing .invite button { background: var(--ink); color: var(--surface); }
+.agenda nav { display: flex; flex-wrap: wrap; gap: 1rem; }
+.agenda nav a { padding-block: .65rem; }
+.agenda header { margin: 2rem 0 1rem; }
+.agenda header h1, .agenda header p, .agenda-list p { margin: 0; }
+.agenda-list { padding: 0; list-style: none; }
+.agenda-list li { display: grid; grid-template-columns: minmax(6rem, 25%) 1fr; gap: 1rem; padding: 1rem 0; border-top: 1px solid var(--line); }
+.agenda-list p, .agenda-date { color: var(--muted); }
