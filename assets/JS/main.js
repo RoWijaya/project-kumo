@@ -150,35 +150,38 @@ function goToStep(currentStepId, nextStepId) {
   const viewport = document.getElementById("onboarding-viewport");
   const progressEl = document.getElementById("onboarding-progress");
 
-  const LIFE_STAGES = [
-    { id: "university", label: "University", emoji: "🎓" },
-    { id: "highschool", label: "High School", emoji: "🏫" },
-    { id: "middleschool", label: "Middle School", emoji: "📘" },
-    { id: "elementary", label: "Elementary", emoji: "✏️" },
-    { id: "work", label: "Work", emoji: "💼" },
+  const AGE_RANGES = [
+    { id: "under13", label: "Under 13" },
+    { id: "13-15", label: "13–15" },
+    { id: "16-18", label: "16–18" },
+    { id: "19-22", label: "19–22" },
+    { id: "23-29", label: "23–29" },
+    { id: "30plus", label: "30+" },
   ];
 
-  const FLOW = {
-    university: ["semester", "classes"],
-    highschool: ["grade", "subjects"],
-    middleschool: ["grade", "subjects"],
-    elementary: ["grade", "subjects"],
-    work: ["role", "responsibilities"],
-  };
+  const LIFE_STAGES = [
+    { id: "school", label: "School student", emoji: "🏫", desc: "Elementary, middle, or high school studies" },
+    { id: "university", label: "University student", emoji: "🎓", desc: "Undergraduate, graduate, or higher education" },
+    { id: "work", label: "Working professional", emoji: "💼", desc: "Career, freelance, or team projects" },
+    { id: "hybrid", label: "Both studying & working", emoji: "⚖️", desc: "Balancing courses with job responsibilities" },
+    { id: "other", label: "Other", emoji: "✦", desc: "Personal life, passion projects, or custom focus" },
+  ];
 
   let ob = {
+    ageRange: null,
     stage: null,
     path: [],
     index: 0,
-    answers: { semester: "", grade: "", role: "", list: [""] },
+    answers: {},
   };
 
   function resetOnboarding() {
     ob = {
+      ageRange: null,
       stage: null,
-      path: ["life-stage"],
+      path: ["age-range"],
       index: 0,
-      answers: { semester: "", grade: "", role: "", list: [""] },
+      answers: {},
     };
   }
 
@@ -197,79 +200,163 @@ function goToStep(currentStepId, nextStepId) {
         return `<span class="${cls}"></span>`;
       })
       .join("");
-    if (total <= 1) progressEl.style.display = "none";
-    else progressEl.style.display = "flex";
+    progressEl.style.display = total <= 1 ? "none" : "flex";
   }
 
   function stepTemplate(name) {
     switch (name) {
+      case "age-range":
+        return `
+          <div class="onboarding-step" data-step="age-range">
+            <div class="step-icon">🌱</div>
+            <h2>Welcome to Kumo</h2>
+            <p class="step-subtitle">To suggest the most relevant workspace spaces, what is your age range?</p>
+            <div class="stage-grid" style="grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));">
+              ${AGE_RANGES.map((r) => `
+                <button type="button" class="stage-option age-option" data-age="${r.id}">
+                  <strong>${r.label}</strong>
+                </button>
+              `).join("")}
+            </div>
+            <button type="button" class="skip-setup" id="skip-onboarding">Skip setup for now →</button>
+          </div>`;
+
       case "life-stage":
         return `
           <div class="onboarding-step" data-step="life-stage">
             <div class="step-icon">☁</div>
-            <h2>What are you focusing on right now?</h2>
-            <p class="step-subtitle">This helps Kumo set up your first Clouds.</p>
+            <h2>What describes you best?</h2>
+            <p class="step-subtitle">We never assume your occupation from age. Choose what fits your day-to-day.</p>
             <div class="stage-grid">
-              ${LIFE_STAGES.map(
-                (s) => `
-                <button class="stage-option" data-stage="${s.id}">
+              ${LIFE_STAGES.map((s) => `
+                <button type="button" class="stage-option" data-stage="${s.id}">
                   <span class="stage-emoji">${s.emoji}</span>
                   <strong>${s.label}</strong>
-                </button>`,
-              ).join("")}
+                  <small>${s.desc}</small>
+                </button>
+              `).join("")}
             </div>
-            <button class="skip-setup" id="skip-onboarding">Customize on my own →</button>
+            <div class="onboarding-nav">
+              <button type="button" class="nav-back" id="ob-back">Back</button>
+            </div>
           </div>`;
 
-      case "semester":
-        return textStep({
-          icon: "🎓",
-          title: "What semester are you in?",
-          subtitle: "e.g. Fall 2026, Sophomore Spring...",
-          placeholder: "Type your semester",
-          field: "semester",
-        });
+      case "school-details":
+        return `
+          <div class="onboarding-step" data-step="school-details">
+            <div class="step-icon">🏫</div>
+            <h2>Your School & Grade</h2>
+            <p class="step-subtitle">Tell us about where and what you are studying.</p>
+            <input type="text" id="ob-school-inst" placeholder="School name (e.g. Westlake High)" value="${escapeHtml(ob.answers.institution || "")}" />
+            <input type="text" id="ob-school-grade" placeholder="Grade or year (e.g. 10th Grade, Sophomore)" value="${escapeHtml(ob.answers.grade || "")}" />
+            <input type="text" id="ob-school-curr" placeholder="Curriculum (optional, e.g. IB, AP, National)" value="${escapeHtml(ob.answers.curriculum || "")}" />
+            <div class="onboarding-nav">
+              <button type="button" class="nav-back" id="ob-back">Back</button>
+              <button type="button" class="primary-button" id="ob-next-details">Continue</button>
+            </div>
+          </div>`;
 
-      case "grade":
-        return textStep({
-          icon: "📘",
-          title: "What grade and semester are you in?",
-          subtitle: "e.g. 10th Grade, Fall term",
-          placeholder: "Type your grade and semester",
-          field: "grade",
-        });
-
-      case "role":
-        return textStep({
-          icon: "💼",
-          title: "What is your role or primary project?",
-          subtitle: "e.g. Product Designer, Freelance branding client",
-          placeholder: "Type your role or project",
-          field: "role",
-        });
-
-      case "classes":
-        return listStep({
-          icon: "📚",
-          title: "What classes are you taking?",
-          subtitle: "Add each class — you can always change these later.",
-          placeholder: "e.g. Organic Chemistry",
-        });
-
-      case "subjects":
+      case "school-subjects":
         return listStep({
           icon: "📚",
           title: "What subjects are you taking?",
-          subtitle: "Add each subject — you can always change these later.",
-          placeholder: "e.g. Algebra II",
+          subtitle: "Add your current classes or subjects.",
+          placeholder: "e.g. Algebra II, World History...",
+          field: "subjects"
         });
 
-      case "responsibilities":
+      case "uni-details":
+        return `
+          <div class="onboarding-step" data-step="uni-details">
+            <div class="step-icon">🎓</div>
+            <h2>Your Academic Focus</h2>
+            <p class="step-subtitle">Help Kumo structure your academic semesters.</p>
+            <input type="text" id="ob-uni-inst" placeholder="University or College name" value="${escapeHtml(ob.answers.institution || "")}" />
+            <input type="text" id="ob-uni-major" placeholder="Major or field of study (e.g. Computer Science)" value="${escapeHtml(ob.answers.major || "")}" />
+            <input type="text" id="ob-uni-year" placeholder="Academic year (e.g. Junior, Year 3)" value="${escapeHtml(ob.answers.academic_year || "")}" />
+            <input type="text" id="ob-uni-sem" placeholder="Current semester / term (e.g. Fall 2026)" value="${escapeHtml(ob.answers.semester || "")}" />
+            <div class="onboarding-nav">
+              <button type="button" class="nav-back" id="ob-back">Back</button>
+              <button type="button" class="primary-button" id="ob-next-details">Continue</button>
+            </div>
+          </div>`;
+
+      case "uni-classes":
+        return listStep({
+          icon: "📚",
+          title: "What classes are you taking?",
+          subtitle: "Add your courses for this semester.",
+          placeholder: "e.g. CS 101, Linear Algebra...",
+          field: "classes"
+        });
+
+      case "work-details":
+        return `
+          <div class="onboarding-step" data-step="work-details">
+            <div class="step-icon">💼</div>
+            <h2>Your Professional Focus</h2>
+            <p class="step-subtitle">Tell us about your industry and work context.</p>
+            <input type="text" id="ob-work-industry" placeholder="Industry (e.g. Technology, Healthcare, Design)" value="${escapeHtml(ob.answers.industry || "")}" />
+            <input type="text" id="ob-work-occupation" placeholder="Occupation or role (e.g. Product Designer)" value="${escapeHtml(ob.answers.occupation || "")}" />
+            <input type="text" id="ob-work-spec" placeholder="Specialization (optional, e.g. UI/UX, Backend)" value="${escapeHtml(ob.answers.specialization || "")}" />
+            <div class="onboarding-nav">
+              <button type="button" class="nav-back" id="ob-back">Back</button>
+              <button type="button" class="primary-button" id="ob-next-details">Continue</button>
+            </div>
+          </div>`;
+
+      case "work-responsibilities":
         return listStep({
           icon: "🗂",
-          title: "What are your main responsibilities or sub-projects?",
-          subtitle: "Add 2–3 things that make up your day-to-day.",
-          placeholder: "e.g. Client onboarding",
+          title: "Main responsibilities or projects?",
+          subtitle: "Add 2–4 key focus areas or ongoing projects.",
+          placeholder: "e.g. Client branding, Core API...",
+          field: "responsibilities"
+        });
+
+      case "hybrid-details":
+        return `
+          <div class="onboarding-step" data-step="hybrid-details">
+            <div class="step-icon">⚖️</div>
+            <h2>Studying & Working Context</h2>
+            <p class="step-subtitle">Kumo creates dedicated spaces for both your education and career.</p>
+            <input type="text" id="ob-hybrid-edu" placeholder="Education focus (e.g. Part-time MBA, Evening classes)" value="${escapeHtml(ob.answers.education_title || "")}" />
+            <input type="text" id="ob-hybrid-work" placeholder="Professional role (e.g. Software Engineer)" value="${escapeHtml(ob.answers.work_title || "")}" />
+            <div class="onboarding-nav">
+              <button type="button" class="nav-back" id="ob-back">Back</button>
+              <button type="button" class="primary-button" id="ob-next-details">Continue</button>
+            </div>
+          </div>`;
+
+      case "hybrid-items":
+        return listStep({
+          icon: "✦",
+          title: "Courses & key projects?",
+          subtitle: "Add a mix of your study subjects and work projects.",
+          placeholder: "e.g. Marketing 101, Product Roadmap...",
+          field: "items"
+        });
+
+      case "other-details":
+        return `
+          <div class="onboarding-step" data-step="other-details">
+            <div class="step-icon">✦</div>
+            <h2>Your Custom Workspace</h2>
+            <p class="step-subtitle">Describe what you want to organize with Kumo.</p>
+            <input type="text" id="ob-other-title" placeholder="Workspace name (e.g. Writing & Life, Independent Study)" value="${escapeHtml(ob.answers.custom_title || "")}" />
+            <div class="onboarding-nav">
+              <button type="button" class="nav-back" id="ob-back">Back</button>
+              <button type="button" class="primary-button" id="ob-next-details">Continue</button>
+            </div>
+          </div>`;
+
+      case "other-items":
+        return listStep({
+          icon: "☁️",
+          title: "What are your primary areas of focus?",
+          subtitle: "Add a few initial spaces or topics.",
+          placeholder: "e.g. Book Draft, Fitness Log, Studio...",
+          field: "items"
         });
 
       case "complete":
@@ -280,69 +367,55 @@ function goToStep(currentStepId, nextStepId) {
     }
   }
 
-  function textStep({ icon, title, subtitle, placeholder, field }) {
-    return `
-      <div class="onboarding-step" data-step="text">
-        <div class="step-icon">${icon}</div>
-        <h2>${title}</h2>
-        <p class="step-subtitle">${subtitle}</p>
-        <input type="text" id="ob-text-input" placeholder="${placeholder}" value="${escapeHtml(
-          ob.answers[field] || "",
-        )}" />
-        <div class="onboarding-nav" style="margin-top:16px;">
-          <button class="nav-back" id="ob-back">Back</button>
-          <button class="primary-button" id="ob-next" data-field="${field}">Continue</button>
-        </div>
-      </div>`;
-  }
-
-  function listStep({ icon, title, subtitle, placeholder }) {
-    const rows = ob.answers.list
+  function listStep({ icon, title, subtitle, placeholder, field }) {
+    if (!Array.isArray(ob.answers[field]) || !ob.answers[field].length) {
+      ob.answers[field] = [""];
+    }
+    const rows = ob.answers[field]
       .map(
         (val, i) => `
         <div class="repeatable-row" data-row="${i}">
-          <input type="text" class="list-input" placeholder="${placeholder}" value="${escapeHtml(
-            val,
-          )}" />
-          <button class="remove-row" data-remove="${i}" aria-label="Remove">×</button>
-        </div>`,
+          <input type="text" class="list-input" placeholder="${placeholder}" value="${escapeHtml(val)}" />
+          <button type="button" class="remove-row" data-remove="${i}" aria-label="Remove">×</button>
+        </div>`
       )
       .join("");
 
     return `
-      <div class="onboarding-step" data-step="list">
+      <div class="onboarding-step" data-step="list" data-list-field="${field}">
         <div class="step-icon">${icon}</div>
         <h2>${title}</h2>
         <p class="step-subtitle">${subtitle}</p>
         <div class="repeatable-list" id="ob-list">${rows}</div>
-        <button class="add-row-btn" id="ob-add-row">+ Add another</button>
+        <button type="button" class="add-row-btn" id="ob-add-row">+ Add another</button>
         <div class="onboarding-nav">
-          <button class="nav-back" id="ob-back">Back</button>
-          <button class="primary-button" id="ob-next">We've arranged your Sky</button>
+          <button type="button" class="nav-back" id="ob-back">Back</button>
+          <button type="button" class="primary-button" id="ob-next-list">Review My Sky</button>
         </div>
       </div>`;
   }
 
   function completeTemplate() {
-    const stageLabel =
-      LIFE_STAGES.find((s) => s.id === ob.stage)?.label || "Your Sky";
-    const items = ob.answers.list.filter((v) => v.trim() !== "");
+    const stageObj = LIFE_STAGES.find((s) => s.id === ob.stage);
+    const stageLabel = stageObj?.label || "Your Sky";
+    const items = (ob.answers.subjects || ob.answers.classes || ob.answers.responsibilities || ob.answers.items || []).filter((v) => v.trim() !== "");
+
     return `
       <div class="onboarding-step complete-step" data-step="complete">
         <div class="step-icon">✦</div>
         <h2>We've arranged your Sky</h2>
-        <p class="step-subtitle">Here's the Cloud we've set up for you.</p>
+        <p class="step-subtitle">Here is the calm workspace we prepared for you.</p>
         <div class="sky-result-card">
-          <span class="result-icon">☁</span>
+          <span class="result-icon">${stageObj?.emoji || "☁"}</span>
           <div>
             <strong>${escapeHtml(stageLabel)}</strong>
             <ul>
               ${items.map((i) => `<li>${escapeHtml(i)}</li>`).join("")}
-              ${items.length === 0 ? "<li>Ready whenever you are</li>" : ""}
+              ${items.length === 0 ? "<li>Ready for your first ideas</li>" : ""}
             </ul>
           </div>
         </div>
-        <button class="primary-button" id="ob-finish">Enter your Sky</button>
+        <button type="button" class="primary-button" id="ob-finish" style="width: 100%;">Enter your Sky</button>
       </div>`;
   }
 
@@ -355,14 +428,14 @@ function goToStep(currentStepId, nextStepId) {
       viewport.innerHTML = html;
       const incoming = viewport.querySelector(".onboarding-step");
       incoming.classList.add(
-        direction === "back" ? "slide-in-left" : "slide-in-right",
+        direction === "back" ? "slide-in-left" : "slide-in-right"
       );
       bindStepEvents();
     }
 
     if (outgoing) {
       outgoing.classList.add(
-        direction === "back" ? "slide-out-right" : "slide-out-left",
+        direction === "back" ? "slide-out-right" : "slide-out-left"
       );
       outgoing.addEventListener("animationend", mountNew, { once: true });
     } else {
@@ -379,7 +452,6 @@ function goToStep(currentStepId, nextStepId) {
 
   function goBack() {
     if (ob.index > 0) {
-      ob.answers.list = ob.answers.list.length ? ob.answers.list : [""];
       ob.index--;
       renderStep("back");
     }
@@ -388,49 +460,100 @@ function goToStep(currentStepId, nextStepId) {
   function bindStepEvents() {
     const step = currentStepName();
 
-    if (step === "life-stage") {
-      viewport.querySelectorAll(".stage-option").forEach((btn) => {
+    const backBtn = document.getElementById("ob-back");
+    if (backBtn) backBtn.addEventListener("click", goBack);
+
+    if (step === "age-range") {
+      viewport.querySelectorAll(".age-option").forEach((btn) => {
         btn.addEventListener("click", () => {
-          ob.stage = btn.dataset.stage;
-          ob.path = ["life-stage", ...FLOW[ob.stage], "complete"];
-          ob.answers.list = [""];
+          ob.ageRange = btn.dataset.age;
+          ob.path = ["age-range", "life-stage"];
           goNext();
         });
       });
       const skip = document.getElementById("skip-onboarding");
-      if (skip) skip.addEventListener("click", finishOnboarding);
+      if (skip) skip.addEventListener("click", () => finishOnboarding(true));
     }
 
-    if (step === "text") {
-      const input = document.getElementById("ob-text-input");
-      const nextBtn = document.getElementById("ob-next");
-      const backBtn = document.getElementById("ob-back");
-      input.focus();
+    if (step === "life-stage") {
+      viewport.querySelectorAll(".stage-option").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          ob.stage = btn.dataset.stage;
+          const stageFlows = {
+            school: ["school-details", "school-subjects"],
+            university: ["uni-details", "uni-classes"],
+            work: ["work-details", "work-responsibilities"],
+            hybrid: ["hybrid-details", "hybrid-items"],
+            other: ["other-details", "other-items"],
+          };
+          ob.path = ["age-range", "life-stage", ...stageFlows[ob.stage], "complete"];
+          goNext();
+        });
+      });
+    }
+
+    if (step === "school-details") {
+      const nextBtn = document.getElementById("ob-next-details");
       nextBtn.addEventListener("click", () => {
-        ob.answers[nextBtn.dataset.field] = input.value.trim();
+        ob.answers.institution = document.getElementById("ob-school-inst")?.value.trim() || "";
+        ob.answers.grade = document.getElementById("ob-school-grade")?.value.trim() || "";
+        ob.answers.curriculum = document.getElementById("ob-school-curr")?.value.trim() || "";
         goNext();
       });
-      input.addEventListener("keydown", (e) => {
-        if (e.key === "Enter") nextBtn.click();
-      });
-      backBtn.addEventListener("click", goBack);
     }
 
-    if (step === "list") {
+    if (step === "uni-details") {
+      const nextBtn = document.getElementById("ob-next-details");
+      nextBtn.addEventListener("click", () => {
+        ob.answers.institution = document.getElementById("ob-uni-inst")?.value.trim() || "";
+        ob.answers.major = document.getElementById("ob-uni-major")?.value.trim() || "";
+        ob.answers.academic_year = document.getElementById("ob-uni-year")?.value.trim() || "";
+        ob.answers.semester = document.getElementById("ob-uni-sem")?.value.trim() || "";
+        goNext();
+      });
+    }
+
+    if (step === "work-details") {
+      const nextBtn = document.getElementById("ob-next-details");
+      nextBtn.addEventListener("click", () => {
+        ob.answers.industry = document.getElementById("ob-work-industry")?.value.trim() || "";
+        ob.answers.occupation = document.getElementById("ob-work-occupation")?.value.trim() || "";
+        ob.answers.specialization = document.getElementById("ob-work-spec")?.value.trim() || "";
+        goNext();
+      });
+    }
+
+    if (step === "hybrid-details") {
+      const nextBtn = document.getElementById("ob-next-details");
+      nextBtn.addEventListener("click", () => {
+        ob.answers.education_title = document.getElementById("ob-hybrid-edu")?.value.trim() || "";
+        ob.answers.work_title = document.getElementById("ob-hybrid-work")?.value.trim() || "";
+        goNext();
+      });
+    }
+
+    if (step === "other-details") {
+      const nextBtn = document.getElementById("ob-next-details");
+      nextBtn.addEventListener("click", () => {
+        ob.answers.custom_title = document.getElementById("ob-other-title")?.value.trim() || "";
+        goNext();
+      });
+    }
+
+    const listStepEl = viewport.querySelector('[data-step="list"]');
+    if (listStepEl) {
+      const field = listStepEl.dataset.listField;
       const listEl = document.getElementById("ob-list");
       const addBtn = document.getElementById("ob-add-row");
-      const nextBtn = document.getElementById("ob-next");
-      const backBtn = document.getElementById("ob-back");
+      const nextListBtn = document.getElementById("ob-next-list");
 
       function syncFromDOM() {
-        ob.answers.list = Array.from(
-          listEl.querySelectorAll(".list-input"),
-        ).map((i) => i.value);
+        ob.answers[field] = Array.from(listEl.querySelectorAll(".list-input")).map((i) => i.value);
       }
 
       addBtn.addEventListener("click", () => {
         syncFromDOM();
-        ob.answers.list.push("");
+        ob.answers[field].push("");
         renderStep("forward-inline");
       });
 
@@ -439,17 +562,13 @@ function goToStep(currentStepId, nextStepId) {
         if (!btn) return;
         syncFromDOM();
         const idx = Number(btn.dataset.remove);
-        if (ob.answers.list.length > 1) ob.answers.list.splice(idx, 1);
+        if (ob.answers[field].length > 1) ob.answers[field].splice(idx, 1);
         renderStep("forward-inline");
       });
 
-      nextBtn.addEventListener("click", () => {
+      nextListBtn.addEventListener("click", () => {
         syncFromDOM();
         goNext();
-      });
-      backBtn.addEventListener("click", () => {
-        syncFromDOM();
-        goBack();
       });
     }
 
@@ -457,30 +576,28 @@ function goToStep(currentStepId, nextStepId) {
       const finishButton = document.getElementById("ob-finish");
       if (finishButton) {
         finishButton.addEventListener("click", () => {
-          const groupField = { university: "semester", highschool: "grade", middleschool: "grade", elementary: "grade", work: "role" }[ob.stage];
-          const groupName = (ob.answers[groupField] || "").trim();
-          if (!groupName || !ob.answers.list.some((item) => item.trim() !== "")) {
-            const error = document.getElementById("onboarding-error");
-            if (error) { error.hidden = false; error.textContent = "Please enter a term or grade and at least one item."; }
-            return;
-          }
-          sendSetupData(ob.stage, groupName, ob.answers.list);
+          sendSetupData();
         });
       }
     }
   }
 
   async function finishOnboarding(markSkipped = true) {
-    try { localStorage.setItem("kumoOnboardingComplete", "1"); } catch (e) {}
     if (markSkipped) {
       const token = document.querySelector('meta[name="csrf-token"]')?.content || "";
       try {
-        await fetch("../assets/backend/setup_sky.php", {
+        const response = await fetch("../assets/backend/setup_sky.php", {
           method: "POST",
           headers: { "Content-Type": "application/json", "X-CSRF-Token": token },
           body: JSON.stringify({ stage: "skip" }),
         });
-      } catch (e) { /* Local dismissal still works if the server is temporarily unavailable. */ }
+        if (!response.ok || !(await response.json()).success) throw new Error("Setup was not saved.");
+        window.location.reload();
+        return;
+      } catch (e) {
+        alert("Could not save your choice. Please try again.");
+        return;
+      }
     }
     closeModal(onboardingOverlay);
   }
@@ -975,7 +1092,7 @@ function goToStep(currentStepId, nextStepId) {
     });
   }
 
-  if (arrangeBtn) arrangeBtn.addEventListener("click", () => openSettings("dashboard"));
+  // Arrange Your Sky is handled by the dedicated widget editor in homepage.php.
 
   function goBack(currentStepId, previousStepId) {
     document.getElementById(currentStepId).style.display = "none";
@@ -1148,7 +1265,16 @@ class KumoTour {
   endTour(completed = false) {
     if (!this.active) return;
     this.active = false;
-    if (completed) { try { localStorage.setItem("kumoTourComplete", "1"); } catch (_) {} }
+    const token = document.querySelector('meta[name="csrf-token"]')?.content || "";
+    if (token) {
+      try {
+        fetch("../assets/backend/complete_tour.php", {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded", "X-CSRF-Token": token },
+          body: new URLSearchParams({ csrf_token: token, status: completed ? "completed" : "dismissed" }),
+        }).catch(() => {});
+      } catch (_) {}
+    }
     if (this.timeline) this.timeline.kill();
     if (window.gsap && this.motionAllowed()) this.timeline = window.gsap.to([this.tooltip, this.overlay], { autoAlpha: 0, duration: .16, onComplete: () => this.cleanup() });
     else this.cleanup();
@@ -1205,18 +1331,17 @@ async function finishSetupWork() {
   return sendSetupData("work", titleInput, projectsRaw);
 }
 
-async function sendSetupData(stage, groupName, itemsRaw) {
-  const items = Array.isArray(itemsRaw)
-    ? itemsRaw.map((item) => String(item).trim()).filter(Boolean)
-    : String(itemsRaw || "").split(",").map((item) => item.trim()).filter(Boolean);
-  const fieldByStage = { university: "semester", highschool: "grade", middleschool: "grade", elementary: "grade", work: "role" };
-  const field = fieldByStage[stage];
+async function sendSetupData() {
   const error = document.getElementById("onboarding-error");
-  if (!field || !String(groupName || "").trim() || items.length === 0) {
-    if (error) { error.hidden = false; error.textContent = "Please complete the requested fields before continuing."; }
+  if (!ob.stage) {
+    if (error) { error.hidden = false; error.textContent = "Please select your stage first."; }
     return;
   }
-  const payload = { stage, [field]: String(groupName).trim(), items, classes: items };
+  const payload = {
+    stage: ob.stage,
+    age_range: ob.ageRange,
+    ...ob.answers,
+  };
   const token = document.querySelector('meta[name="csrf-token"]')?.content || "";
   try {
     const response = await fetch("../assets/backend/setup_sky.php", {
@@ -1226,10 +1351,8 @@ async function sendSetupData(stage, groupName, itemsRaw) {
     });
     const result = await response.json();
     if (!response.ok || !result.success) throw new Error(result.error || "Kumo could not save your setup.");
-    try { localStorage.setItem("kumoOnboardingComplete", "1"); } catch (e) {}
     if (error) { error.hidden = true; error.textContent = ""; }
     if (typeof window.kumoStartOnboarding === "function") {
-      // Close without sending a second (skip) request after the successful save.
       const overlay = document.getElementById("onboarding-modal");
       if (overlay) { overlay.classList.remove("active"); document.body.style.overflow = ""; }
     }

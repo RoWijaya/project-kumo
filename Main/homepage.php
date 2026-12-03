@@ -23,7 +23,7 @@ try {
     error_log('Kumo could not inspect available profile fields.');
 }
 $userSelect = ['username', 'email'];
-foreach (['full_name', 'avatar_path', 'created_at', 'setup_completed', 'email_verified_at'] as $optionalColumn) {
+foreach (['full_name', 'avatar_path', 'created_at', 'setup_completed', 'tour_completed', 'email_verified_at'] as $optionalColumn) {
     if (isset($userColumns[$optionalColumn])) $userSelect[] = $optionalColumn;
 }
 $stmt = $conn->prepare('SELECT ' . implode(', ', $userSelect) . ' FROM userdata WHERE id = ? LIMIT 1');
@@ -44,6 +44,7 @@ $hourOfDay = (int)date('G');
 $greeting = $hourOfDay < 12 ? 'Good morning' : ($hourOfDay < 18 ? 'Good afternoon' : 'Good evening');
 $_SESSION['display_name'] = $displayName;
 $isFirstTimeUser = (int)($user['setup_completed'] ?? 1) === 0;
+$tourNeeded = (int)($user['tour_completed'] ?? 0) === 0 && !$isFirstTimeUser;
 
 $avatarPath = (string)($user['avatar_path'] ?? '');
 if (!preg_match('~^assets/uploads/avatars/[a-f0-9]{40}\.(?:jpg|png|webp)$~', $avatarPath)) $avatarPath = '';
@@ -65,6 +66,14 @@ try {
 } catch (Throwable $preferencesNotMigrated) {
     // The dashboard remains usable with safe defaults until the additive preferences migration is applied.
 }
+$widgetInstances = [];
+try {
+    $widgetStmt = $conn->prepare('SELECT instance_id, widget_type, is_visible, display_order, size, config FROM dashboard_widgets WHERE user_id=? ORDER BY display_order, created_at');
+    $widgetStmt->bind_param('i', $userId); $widgetStmt->execute(); $widgetResult = $widgetStmt->get_result();
+    while ($widget = $widgetResult->fetch_assoc()) { $widget['config'] = json_decode((string)$widget['config'], true) ?: []; $widgetInstances[] = $widget; }
+    $widgetStmt->close();
+} catch (Throwable $widgetsNotMigrated) { }
+$visibleWidgetTypes = array_values(array_unique(array_column(array_filter($widgetInstances, static fn($widget) => (int)$widget['is_visible'] === 1), 'widget_type')));
 $allowedThemes = ['light', 'dark', 'system'];
 if (!in_array((string)$preferences['theme'], $allowedThemes, true)) $preferences['theme'] = 'light';
 $allowedAccents = ['sage', 'forest', 'ocean', 'lavender'];
@@ -76,15 +85,17 @@ foreach (['show_clouds', 'show_upcoming', 'show_recent_activity', 'show_progress
 
 $currentCloudId = isset($_GET['cloud_id']) ? (int)$_GET['cloud_id'] : null;
 $currentCloudName = "Your Clouds";
+$currentCloudType = '';
 $parentCloudId = null;
 
 if ($currentCloudId) {
-    $infoStmt = $conn->prepare("SELECT name, parent_id FROM clouds WHERE id = ? AND user_id = ?");
+    $infoStmt = $conn->prepare("SELECT name, parent_id, cloud_type FROM clouds WHERE id = ? AND user_id = ?");
     $infoStmt->bind_param("ii", $currentCloudId, $userId);
     $infoStmt->execute();
     $infoResult = $infoStmt->get_result();
     if ($cloudInfo = $infoResult->fetch_assoc()) {
         $currentCloudName = $cloudInfo['name'];
+        $currentCloudType = (string)$cloudInfo['cloud_type'];
         $parentCloudId = $cloudInfo['parent_id'];
     } else {
         $infoStmt->close();
@@ -95,10 +106,10 @@ if ($currentCloudId) {
 }
 
 if ($currentCloudId) {
-    $gridStmt = $conn->prepare("SELECT id, name, cloud_type, updated_at FROM clouds WHERE user_id = ? AND parent_id = ? ORDER BY updated_at DESC, id DESC");
+    $gridStmt = $conn->prepare("SELECT id, name, cloud_type, color_theme, updated_at FROM clouds WHERE user_id = ? AND parent_id = ? ORDER BY updated_at DESC, id DESC");
     $gridStmt->bind_param("ii", $userId, $currentCloudId);
 } else {
-    $gridStmt = $conn->prepare("SELECT id, name, cloud_type, updated_at FROM clouds WHERE user_id = ? AND parent_id IS NULL ORDER BY updated_at DESC, id DESC");
+    $gridStmt = $conn->prepare("SELECT id, name, cloud_type, color_theme, updated_at FROM clouds WHERE user_id = ? AND parent_id IS NULL ORDER BY updated_at DESC, id DESC");
     $gridStmt->bind_param("i", $userId);
 }
 $gridStmt->execute();
@@ -118,7 +129,15 @@ while ($row = $allCloudsResult->fetch_assoc()) {
     $allUserClouds[] = $row;
 }
 
-$tasksStmt = $conn->prepare("SELECT id, title, due_date, is_completed FROM tasks WHERE user_id = ? AND cloud_id = ? ORDER BY due_date ASC");
+$taskFilter = (string)($_GET['task_filter'] ?? 'open');
+if (!in_array($taskFilter, ['open', 'completed', 'all'], true)) $taskFilter = 'open';
+$taskSort = (string)($_GET['task_sort'] ?? 'due');
+if (!in_array($taskSort, ['due', 'priority'], true)) $taskSort = 'due';
+$taskOrderSql = $taskSort === 'priority'
+    ? "FIELD(priority, 'high', 'medium', 'low'), (due_date IS NULL), due_date ASC, id DESC"
+    : 'is_completed ASC, (due_date IS NULL), due_date ASC, FIELD(priority, \'high\', \'medium\', \'low\'), id DESC';
+$taskStatusSql = $taskFilter === 'open' ? ' AND is_completed = 0' : ($taskFilter === 'completed' ? ' AND is_completed = 1' : '');
+$tasksStmt = $conn->prepare("SELECT id, title, description, due_date, priority, category, is_completed FROM tasks WHERE user_id = ? AND cloud_id = ?" . $taskStatusSql . " ORDER BY " . $taskOrderSql);
 $tasksStmt->bind_param("ii", $userId, $currentCloudId);
 $tasksStmt->execute();
 $tasksResult = $tasksStmt->get_result();
@@ -128,14 +147,13 @@ while ($row = $tasksResult->fetch_assoc()) {
 }
 $tasksStmt->close();
 
-$noteStmt = $conn->prepare("SELECT content FROM notes WHERE user_id = ? AND cloud_id = ?");
-$noteStmt->bind_param("ii", $userId, $currentCloudId);
+$noteQuery = is_string($_GET['note_query'] ?? null) ? mb_substr(trim($_GET['note_query']), 0, 200) : '';
+$noteStmt = $conn->prepare("SELECT id, title, last_updated FROM notes WHERE user_id = ? AND cloud_id = ? AND LOCATE(?, title) > 0 ORDER BY last_updated DESC, id DESC");
+$noteStmt->bind_param("iis", $userId, $currentCloudId, $noteQuery);
 $noteStmt->execute();
 $noteResult = $noteStmt->get_result();
-$currentNote = '';
-if ($row = $noteResult->fetch_assoc()) {
-    $currentNote = $row['content'];
-}
+$currentCloudNotes = [];
+while ($row = $noteResult->fetch_assoc()) $currentCloudNotes[] = $row;
 $noteStmt->close();
 $allCloudsStmt->close();
 
@@ -153,12 +171,62 @@ while ($tempPId) {
     $tempPId = $nextPId;
 }
 
+$academicTerms = [];
+try {
+    $termStmt = $conn->prepare('SELECT t.id AS term_id, t.cloud_id, c.name AS term_name, t.start_date, t.end_date, t.midterm_start_date, t.midterm_end_date, t.final_start_date, t.final_end_date, t.institution, t.major, (SELECT COUNT(*) FROM clouds cls WHERE cls.parent_id=t.cloud_id AND cls.user_id=t.user_id AND cls.cloud_type="class") AS class_count FROM academic_terms t INNER JOIN clouds c ON c.id=t.cloud_id AND c.user_id=t.user_id WHERE t.user_id=? ORDER BY (t.start_date IS NULL), t.start_date DESC, t.id DESC');
+    $termStmt->bind_param('i', $userId); $termStmt->execute();
+    $termResult = $termStmt->get_result();
+    while ($termRow = $termResult->fetch_assoc()) $academicTerms[] = $termRow;
+    $termStmt->close();
+} catch (Throwable $termsNotMigrated) {
+    error_log('Kumo academic terms are unavailable until the additive migration is applied.');
+}
+
+// Check if current cloud has a class schedule
+$currentCloudSchedule = null;
+if ($currentCloudId) {
+    try {
+        $csStmt = $conn->prepare("SELECT id, class_day, midterm_week, final_week, midterm_start_date, midterm_end_date, final_start_date, final_end_date FROM class_schedules WHERE cloud_id = ? AND user_id = ? LIMIT 1");
+        if ($csStmt) {
+            $csStmt->bind_param("ii", $currentCloudId, $userId);
+            $csStmt->execute();
+            $currentCloudSchedule = $csStmt->get_result()->fetch_assoc();
+            $csStmt->close();
+        }
+    } catch (Throwable $e) {
+        // Table or columns may be dynamically upgraded
+    }
+}
+
+$currentAcademicTerm = null;
+if ($currentCloudId) {
+    $ancestorId = $currentCloudId;
+    for ($depth = 0; $depth < 12 && $ancestorId; $depth++) {
+        $ancestorCloud = null;
+        foreach ($allUserClouds as $cloudRow) {
+            if ((int)$cloudRow['id'] === (int)$ancestorId) { $ancestorCloud = $cloudRow; break; }
+        }
+        if (!$ancestorCloud) break;
+        if ((string)$ancestorCloud['cloud_type'] === 'semester') {
+            try {
+                $termCalendarStmt = $conn->prepare('SELECT t.*, c.name AS term_name FROM academic_terms t INNER JOIN clouds c ON c.id=t.cloud_id AND c.user_id=t.user_id WHERE t.cloud_id=? AND t.user_id=? LIMIT 1');
+                $termCalendarStmt->bind_param('ii', $ancestorId, $userId); $termCalendarStmt->execute();
+                $currentAcademicTerm = $termCalendarStmt->get_result()->fetch_assoc() ?: null; $termCalendarStmt->close();
+            } catch (Throwable $termCalendarNotMigrated) { }
+            break;
+        }
+        $ancestorId = $ancestorCloud['parent_id'] === null ? null : (int)$ancestorCloud['parent_id'];
+    }
+}
+
 // Summary and upcoming items are derived exclusively from this user's records.
 $totalClouds = 0;
 $pendingTasks = 0;
+$totalTasks = 0;
 $recentClouds = [];
 $recentNotes = [];
 $upcomingTasks = [];
+$overdueTasks = [];
 $taskPreview = [];
 $taskProgress = 0;
 $dashboardDataFailed = false;
@@ -173,6 +241,7 @@ try {
     $taskCountStmt->bind_param('i', $userId); $taskCountStmt->execute();
     $taskCounts = $taskCountStmt->get_result()->fetch_assoc() ?: ['total' => 0, 'completed' => 0];
     $taskCountStmt->close();
+    $totalTasks = (int)$taskCounts['total'];
     $taskProgress = (int)$taskCounts['total'] > 0 ? (int)round(((int)$taskCounts['completed'] / (int)$taskCounts['total']) * 100) : 0;
     $recentStmt = $conn->prepare('SELECT id, name, cloud_type, updated_at FROM clouds WHERE user_id = ? ORDER BY updated_at DESC, id DESC LIMIT 4');
     $recentStmt->bind_param('i', $userId); $recentStmt->execute();
@@ -184,12 +253,17 @@ try {
     $upcomingResult = $upcomingStmt->get_result();
     while ($upcoming = $upcomingResult->fetch_assoc()) $upcomingTasks[] = $upcoming;
     $upcomingStmt->close();
-    $previewStmt = $conn->prepare('SELECT t.id, t.title, t.due_date, t.is_completed, c.id AS cloud_id, c.name AS cloud_name FROM tasks t INNER JOIN clouds c ON c.id = t.cloud_id AND c.user_id = t.user_id WHERE t.user_id = ? AND t.is_completed = 0 ORDER BY (t.due_date IS NULL), t.due_date ASC, t.id DESC LIMIT 3');
+    $overdueStmt = $conn->prepare('SELECT t.id, t.title, t.due_date, t.priority, c.id AS cloud_id, c.name AS cloud_name FROM tasks t INNER JOIN clouds c ON c.id = t.cloud_id AND c.user_id = t.user_id WHERE t.user_id = ? AND t.is_completed = 0 AND t.due_date < CURDATE() ORDER BY t.due_date ASC, FIELD(t.priority, \'high\', \'medium\', \'low\') LIMIT 3');
+    $overdueStmt->bind_param('i', $userId); $overdueStmt->execute();
+    $overdueResult = $overdueStmt->get_result();
+    while ($overdue = $overdueResult->fetch_assoc()) $overdueTasks[] = $overdue;
+    $overdueStmt->close();
+    $previewStmt = $conn->prepare('SELECT t.id, t.title, t.due_date, t.is_completed, t.priority, c.id AS cloud_id, c.name AS cloud_name FROM tasks t INNER JOIN clouds c ON c.id = t.cloud_id AND c.user_id = t.user_id WHERE t.user_id = ? AND t.is_completed = 0 ORDER BY (t.due_date IS NULL), t.due_date ASC, FIELD(t.priority, \'high\', \'medium\', \'low\'), t.id DESC LIMIT 3');
     $previewStmt->bind_param('i', $userId); $previewStmt->execute();
     $previewResult = $previewStmt->get_result();
     while ($task = $previewResult->fetch_assoc()) $taskPreview[] = $task;
     $previewStmt->close();
-    $recentNotesStmt = $conn->prepare("SELECT n.cloud_id, n.last_updated, c.name AS cloud_name, LEFT(REPLACE(REPLACE(n.content, '<', ' '), '>', ' '), 180) AS note_preview FROM notes n INNER JOIN clouds c ON c.id = n.cloud_id AND c.user_id = n.user_id WHERE n.user_id = ? AND n.content <> '' ORDER BY n.last_updated DESC LIMIT 3");
+    $recentNotesStmt = $conn->prepare("SELECT n.id AS note_id, n.cloud_id, n.title, n.last_updated, c.name AS cloud_name, LEFT(REPLACE(REPLACE(n.content, '<', ' '), '>', ' '), 180) AS note_preview FROM notes n INNER JOIN clouds c ON c.id = n.cloud_id AND c.user_id = n.user_id WHERE n.user_id = ? AND n.content <> '' ORDER BY n.last_updated DESC, n.id DESC LIMIT 3");
     $recentNotesStmt->bind_param('i', $userId); $recentNotesStmt->execute();
     $recentNotesResult = $recentNotesStmt->get_result();
     while ($note = $recentNotesResult->fetch_assoc()) $recentNotes[] = $note;
@@ -218,7 +292,7 @@ if (!function_exists('renderCloudTree')) {
                 if ($hasChildren) {
                     $html .= '<details class="cloud-folder" data-cloud-id="' . $cloud['id'] . '">'; 
                     $html .= '<summary class="nav-link ' . $isActive . '" style="padding-left: ' . $pad . 'rem; cursor: pointer;">';
-                    $html .= '<span class="icon">☁</span> <span style="flex: 1;">' . htmlspecialchars($cloud['name']) . '</span>';
+                    $html .= '<span class="icon material-symbols-outlined" aria-hidden="true">cloud</span> <span style="flex: 1;">' . htmlspecialchars($cloud['name']) . '</span>';
                     $html .= '</summary>';
                     $html .= '<div class="folder-content">';
                     $html .= renderCloudTree($clouds, $cloud['id'], $currentCloudId, $level + 1);
@@ -226,7 +300,7 @@ if (!function_exists('renderCloudTree')) {
                     $html .= '</details>';
                 } else {
                     $html .= '<a href="homepage.php?cloud_id=' . $cloud['id'] . '" class="nav-link ' . $isActive . '" style="padding-left: ' . $pad . 'rem;">';
-                    $html .= '<span class="icon">☁</span> <span style="flex: 1;">' . htmlspecialchars($cloud['name']) . '</span>';
+                    $html .= '<span class="icon material-symbols-outlined" aria-hidden="true">cloud</span> <span style="flex: 1;">' . htmlspecialchars($cloud['name']) . '</span>';
                     $html .= '</a>';
                 }
             }
@@ -252,7 +326,7 @@ $conn->close();
     <meta name="kumo-reduce-motion" content="<?= (int)$preferences['reduce_motion'] ?>" />
     <title>Kumo</title>
     <script src="../assets/JS/theme.js?v=20261029-v4"></script>
-    <link rel="stylesheet" href="../assets/css/main.css?v=20261029-v11" />
+    <link rel="stylesheet" href="../assets/css/main.css?v=20261108-v14" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -273,25 +347,21 @@ $conn->close();
 
         <nav class="nav">
           <a href="homepage.php" class="nav-link <?= !$currentCloudId ? 'active' : '' ?>">
-            <span class="icon">⌂</span>
-            <span style="flex: 1;">My Sky</span>
+            <span class="icon material-symbols-outlined" aria-hidden="true">home</span>
+            <span style="flex: 1;">Home</span>
           </a>
 
+          <a href="calendar.php" class="nav-link"><span class="icon material-symbols-outlined" aria-hidden="true">calendar_month</span>Calendar</a>
           <a href="#search-input" class="nav-link" id="sidebar-search">
-            <span class="icon">⌕</span>
+            <span class="icon material-symbols-outlined" aria-hidden="true">search</span>
             <span style="flex: 1;">Search</span>
           </a>
-
-          <span class="nav-link" aria-disabled="true" title="Favorites are coming soon" style="opacity:.62;cursor:default">
-            <span class="icon">☆</span>
-            <span style="flex: 1;">Favorites · soon</span>
-          </span>
 
           <div class="divider"></div>
 
           <div class="section-title">
-            <span class="icon">☁</span>
-            YOUR CLOUDS
+            <span class="icon material-symbols-outlined" aria-hidden="true">cloud</span>
+            CLOUDS
           </div>
 
           <div id="cloud-tree">
@@ -305,12 +375,13 @@ $conn->close();
           <div class="divider"></div>
 
           <div class="section-title">
-            <span class="icon">♧</span>
+            <span class="icon material-symbols-outlined" aria-hidden="true">groups</span>
             COMMUNITY
           </div>
 
+          <a class="nav-link" href="shared_notes.php"><span class="icon material-symbols-outlined" aria-hidden="true">group</span>Shared notes</a>
           <button type="button" class="nav-link atmosphere-trigger" id="join-atmosphere-trigger">
-            <span class="icon">＋</span><span style="flex:1">Join an Atmosphere</span><small class="coming-soon-pill">Soon</small>
+            <span class="icon material-symbols-outlined" aria-hidden="true">public</span><span style="flex:1">Join an Atmosphere</span><small class="coming-soon-pill">Soon</small>
           </button>
         </nav>
 
@@ -329,8 +400,10 @@ $conn->close();
 
       <main class="main <?= !$currentCloudId ? 'dashboard-home' : 'cloud-view' ?><?= $dashboardDataFailed ? ' has-dashboard-error' : '' ?>" data-first-section="<?= htmlspecialchars((string)($preferences['first_section'] ?? 'clouds'), ENT_QUOTES, 'UTF-8') ?>">
         <div class="search">
-          <input type="search" placeholder="Search your Clouds..." id="search-input" aria-label="Search your Clouds" />
-          <span class="shortcut"> Ctrl + K </span>
+          <div class="search-field">
+            <input type="search" placeholder="Search your Clouds..." id="search-input" aria-label="Search your Clouds" />
+            <span class="shortcut" aria-hidden="true">Ctrl + K</span>
+          </div>
           <button type="button" id="theme-toggle" class="theme-toggle-top" aria-label="Switch to dark theme" title="Switch to dark theme" aria-pressed="false"><span class="material-symbols-outlined" aria-hidden="true">dark_mode</span></button>
         </div>
 
@@ -338,10 +411,9 @@ $conn->close();
           <div>
             <p class="eyebrow welcome-date"><time id="local-date" datetime="<?= date('Y-m-d') ?>"><?= htmlspecialchars(strtoupper(date('l, F j, Y')), ENT_QUOTES, 'UTF-8') ?></time></p>
             <h1><?= htmlspecialchars($greeting, ENT_QUOTES, 'UTF-8') ?>, <?= htmlspecialchars($displayName, ENT_QUOTES, 'UTF-8') ?> <span class="welcome-sparkle" aria-hidden="true">✳</span></h1>
-            <p>Your clouds are waiting. Let&rsquo;s find your next little step.</p>
-            <div class="welcome-meta"><span class="welcome-note">A little progress is still progress.</span></div>
+            <p>Your clouds are waiting. Take the next step at your own pace.</p>
           </div>
-          <div class="welcome-actions"><button class="btn btn-secondary" type="button" id="welcome-create-cloud">＋ Add Content</button><button class="arrange arrange-secondary" type="button" id="arrange-your-sky">Arrange Your Sky</button></div>
+          <div class="welcome-actions"><button class="btn btn-secondary" type="button" id="welcome-create-cloud">Add Cloud</button><button class="arrange arrange-primary" type="button" id="arrange-your-sky">Arrange Your Sky</button></div>
         </section>
 
         <?php if ($dashboardDataFailed): ?>
@@ -349,56 +421,147 @@ $conn->close();
         <?php endif; ?>
 
         <?php if (!$currentCloudId): ?>
-            <section class="dashboard-stats" data-dashboard-section="progress" aria-label="Your workspace at a glance" <?= (int)$preferences['show_progress'] === 0 ? 'hidden' : '' ?>>
-              <article class="stat-card"><span class="stat-icon">☁</span><div><span class="stat-label">Your Clouds</span><strong><?= $totalClouds ?></strong><small><?= $totalClouds === 1 ? 'space to organize' : 'spaces to organize' ?></small></div></article>
-              <article class="stat-card"><span class="stat-icon">✓</span><div><span class="stat-label">Open tasks</span><strong><?= $pendingTasks ?></strong><small>still on your list</small></div></article>
-              <article class="stat-card"><span class="stat-icon">✧</span><div><span class="stat-label">Task progress</span><strong><?= $taskProgress ?>%</strong><small><?= $taskProgress === 100 && $pendingTasks === 0 ? 'Everything is checked off' : 'One step at a time' ?></small></div></article>
+          <?php if ((int)$preferences['show_progress'] !== 0 && !in_array('productivity', $visibleWidgetTypes, true) && $totalTasks > 0): ?>
+            <section class="dashboard-stats" data-dashboard-section="progress" aria-label="Workspace summary">
+              <span><?= $pendingTasks ?> open steps</span><span><?= $taskProgress ?>% of steps complete</span>
             </section>
+          <?php endif; ?>
+          <?php if (((int)$preferences['show_upcoming'] !== 0 && ($upcomingTasks || $overdueTasks) && !in_array('tasks', $visibleWidgetTypes, true)) || ((int)$preferences['show_recent_activity'] !== 0 && $recentNotes && !in_array('notes', $visibleWidgetTypes, true))): ?>
             <section class="dashboard-columns dashboard-overview">
-                <article class="dashboard-card overview-card" data-dashboard-section="upcoming" <?= (int)$preferences['show_upcoming'] === 0 ? 'hidden' : '' ?>>
-                  <div class="section-heading"><div><p class="eyebrow">TODAY&rsquo;S PLAN</p><h2>Today&rsquo;s Plan</h2></div><span class="mini-icon" aria-hidden="true">📅</span></div>
-                  <?php if ($upcomingTasks): ?><div class="upcoming-list"><?php foreach ($upcomingTasks as $item): ?><div class="upcoming-item"><span class="upcoming-mark"></span><div><strong><?= htmlspecialchars((string)$item['title'], ENT_QUOTES, 'UTF-8') ?></strong><small><?= htmlspecialchars((string)$item['cloud_name'], ENT_QUOTES, 'UTF-8') ?></small></div><time datetime="<?= htmlspecialchars((string)$item['due_date'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars(date('M j', strtotime((string)$item['due_date'])), ENT_QUOTES, 'UTF-8') ?></time></div><?php endforeach; ?></div><?php else: ?><div class="overview-empty"><span aria-hidden="true">📅</span><p>No tasks scheduled</p><a href="#task-overview-panel" class="text-action">View Calendar</a></div><?php endif; ?>
+              <?php if ((int)$preferences['show_upcoming'] !== 0 && ($upcomingTasks || $overdueTasks) && !in_array('tasks', $visibleWidgetTypes, true)): ?>
+                <article class="dashboard-card overview-card" data-dashboard-section="upcoming">
+                  <div class="section-heading"><div><p class="eyebrow">COMING UP</p><h2>Next steps</h2></div></div>
+                  <?php if ($overdueTasks): ?><div class="overdue-task-list"><p class="overdue-heading">Past due</p><?php foreach ($overdueTasks as $item): ?><a class="overdue-task" href="homepage.php?cloud_id=<?= (int)$item['cloud_id'] ?>&amp;task_filter=open"><span><strong><?= htmlspecialchars((string)$item['title'], ENT_QUOTES, 'UTF-8') ?></strong><small><?= htmlspecialchars((string)$item['cloud_name'], ENT_QUOTES, 'UTF-8') ?> · <?= htmlspecialchars(date('M j', strtotime((string)$item['due_date'])), ENT_QUOTES, 'UTF-8') ?></small></span><span class="priority-chip priority-<?= htmlspecialchars((string)$item['priority'], ENT_QUOTES, 'UTF-8') ?>"><?= ucfirst((string)$item['priority']) ?></span></a><?php endforeach; ?></div><?php endif; ?>
+                  <?php if ($upcomingTasks): ?><div class="upcoming-list"><?php foreach ($upcomingTasks as $item): ?><div class="upcoming-item"><span class="upcoming-mark"></span><div><strong><?= htmlspecialchars((string)$item['title'], ENT_QUOTES, 'UTF-8') ?></strong><small><?= htmlspecialchars((string)$item['cloud_name'], ENT_QUOTES, 'UTF-8') ?></small></div><time datetime="<?= htmlspecialchars((string)$item['due_date'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars(date('M j', strtotime((string)$item['due_date'])), ENT_QUOTES, 'UTF-8') ?></time></div><?php endforeach; ?></div><?php endif; ?>
                 </article>
-                <article class="dashboard-card overview-card" data-dashboard-section="recent" <?= (int)$preferences['show_recent_activity'] === 0 ? 'hidden' : '' ?>>
-                  <div class="section-heading"><div><p class="eyebrow">RECENTLY OPENED</p><h2>Recently Opened</h2></div><span class="mini-icon" aria-hidden="true">↗</span></div>
-                  <?php if ($recentNotes): ?><div class="recent-cloud-list"><?php foreach ($recentNotes as $recent): ?><a href="note_editor.php?cloud_id=<?= (int)$recent['cloud_id'] ?>" class="recent-cloud-item"><span class="recent-cloud-icon">▤</span><span><strong><?= htmlspecialchars((string)$recent['cloud_name'], ENT_QUOTES, 'UTF-8') ?></strong><small>Note saved <?= htmlspecialchars(date('M j', strtotime((string)$recent['last_updated'])), ENT_QUOTES, 'UTF-8') ?></small></span><span class="recent-arrow">↗</span></a><?php endforeach; ?></div><?php else: ?><div class="overview-empty"><span aria-hidden="true">✎</span><p>Nothing opened yet</p><button type="button" class="text-action" data-open-cloud>Start with a Cloud</button></div><?php endif; ?>
+              <?php endif; ?>
+              <?php if ((int)$preferences['show_recent_activity'] !== 0 && $recentNotes && !in_array('notes', $visibleWidgetTypes, true)): ?>
+                <article class="dashboard-card overview-card" data-dashboard-section="recent">
+                  <div class="section-heading"><div><p class="eyebrow">RECENT NOTES</p><h2>Pick up where you left off</h2></div></div>
+                  <div class="recent-cloud-list"><?php foreach ($recentNotes as $recent): ?><a href="note_editor.php?cloud_id=<?= (int)$recent['cloud_id'] ?>&amp;note_id=<?= (int)$recent['note_id'] ?>" class="recent-cloud-item"><span class="recent-cloud-icon material-symbols-outlined" aria-hidden="true">description</span><span><strong><?= htmlspecialchars((string)$recent['title'], ENT_QUOTES, 'UTF-8') ?></strong><small><?= htmlspecialchars((string)$recent['cloud_name'], ENT_QUOTES, 'UTF-8') ?> · <?= htmlspecialchars(date('M j', strtotime((string)$recent['last_updated'])), ENT_QUOTES, 'UTF-8') ?></small></span><span class="recent-arrow material-symbols-outlined" aria-hidden="true">arrow_forward</span></a><?php endforeach; ?></div>
                 </article>
+              <?php endif; ?>
             </section>
+          <?php endif; ?>
         <?php endif; ?>
+
+        <?php if (!$currentCloudId): ?>
+          <section class="dashboard-card academic-terms-panel" id="academic-tools" aria-labelledby="academic-tools-title">
+            <div class="section-heading">
+              <div><p class="eyebrow">ACADEMIC ORGANIZATION</p><h2 id="academic-tools-title">Terms &amp; study spaces</h2><p>Keep classes, notes, tasks, and exam dates together under each term.</p></div>
+              <span class="mini-icon" aria-hidden="true">▦</span>
+            </div>
+            <?php if ($academicTerms): ?>
+              <div class="academic-term-list">
+                <?php foreach ($academicTerms as $term): ?>
+                  <?php $termIsCurrent = (!empty($term['start_date']) ? (string)$term['start_date'] <= date('Y-m-d') : false) && (empty($term['end_date']) || (string)$term['end_date'] >= date('Y-m-d')); ?>
+                  <article class="academic-term-item">
+                    <a class="academic-term-open" href="homepage.php?cloud_id=<?= (int)$term['cloud_id'] ?>"><span class="academic-term-icon" aria-hidden="true">▦</span><span><strong><?= htmlspecialchars((string)$term['term_name'], ENT_QUOTES, 'UTF-8') ?><?= $termIsCurrent ? ' <em class="current-term-badge">Current</em>' : '' ?></strong><small><?= htmlspecialchars((string)($term['institution'] ?: 'Academic term'), ENT_QUOTES, 'UTF-8') ?><?= $term['major'] ? ' · ' . htmlspecialchars((string)$term['major'], ENT_QUOTES, 'UTF-8') : '' ?> · <?= (int)$term['class_count'] ?> classes</small></span><span class="academic-term-dates"><?= $term['start_date'] ? htmlspecialchars(date('M j, Y', strtotime((string)$term['start_date'])), ENT_QUOTES, 'UTF-8') : 'Dates not set' ?><?= $term['end_date'] ? ' – ' . htmlspecialchars(date('M j, Y', strtotime((string)$term['end_date'])), ENT_QUOTES, 'UTF-8') : '' ?></span></a>
+                    <details class="academic-term-edit"><summary>Edit dates</summary><form action="../assets/backend/manage_term.php" method="post" class="academic-term-form">
+                      <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)($_SESSION['csrf_token'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"><input type="hidden" name="action" value="update_term"><input type="hidden" name="term_id" value="<?= (int)$term['term_id'] ?>">
+                      <label>Term name<input name="term_name" maxlength="100" required value="<?= htmlspecialchars((string)$term['term_name'], ENT_QUOTES, 'UTF-8') ?>"></label>
+                      <label>Institution<input name="institution" maxlength="160" value="<?= htmlspecialchars((string)$term['institution'], ENT_QUOTES, 'UTF-8') ?>"></label><label>Major<input name="major" maxlength="160" value="<?= htmlspecialchars((string)$term['major'], ENT_QUOTES, 'UTF-8') ?>"></label>
+                      <label>Term starts<input type="date" name="start_date" value="<?= htmlspecialchars((string)$term['start_date'], ENT_QUOTES, 'UTF-8') ?>"></label><label>Term ends<input type="date" name="end_date" value="<?= htmlspecialchars((string)$term['end_date'], ENT_QUOTES, 'UTF-8') ?>"></label>
+                      <label>Midterms start<input type="date" name="midterm_start_date" value="<?= htmlspecialchars((string)$term['midterm_start_date'], ENT_QUOTES, 'UTF-8') ?>"></label><label>Midterms end<input type="date" name="midterm_end_date" value="<?= htmlspecialchars((string)$term['midterm_end_date'], ENT_QUOTES, 'UTF-8') ?>"></label>
+                      <label>Finals start<input type="date" name="final_start_date" value="<?= htmlspecialchars((string)$term['final_start_date'], ENT_QUOTES, 'UTF-8') ?>"></label><label>Finals end<input type="date" name="final_end_date" value="<?= htmlspecialchars((string)$term['final_end_date'], ENT_QUOTES, 'UTF-8') ?>"></label>
+                      <button type="submit" class="primary-button">Save term</button>
+                    </form></details>
+                  </article>
+                <?php endforeach; ?>
+              </div>
+            <?php else: ?><p class="academic-terms-empty">No academic terms yet. Add one, or build a reviewed class structure with Auto Organize.</p><?php endif; ?>
+            <div class="academic-tools-grid">
+              <details class="academic-tool" id="add-term-tool"><summary><span>＋</span><strong>Add a term</strong><small>Set dates and exam periods</small></summary>
+                <form action="../assets/backend/manage_term.php" method="post" class="academic-term-form">
+                  <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)($_SESSION['csrf_token'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"><input type="hidden" name="action" value="add_term">
+                  <label>Term name<input name="term_name" maxlength="100" placeholder="Fall 2026" required></label><label>Institution<input name="institution" maxlength="160" placeholder="University or school"></label><label>Major or program<input name="major" maxlength="160" placeholder="Computer science"></label>
+                  <?php if ($allUserClouds): ?><label>Place under<select name="root_id"><option value="0">Create an academic workspace</option><?php foreach ($allUserClouds as $rootOption): if ($rootOption['parent_id'] !== null) continue; ?><option value="<?= (int)$rootOption['id'] ?>"><?= htmlspecialchars((string)$rootOption['name'], ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?></select></label><?php endif; ?>
+                  <label>Term starts<input type="date" name="start_date"></label><label>Term ends<input type="date" name="end_date"></label>
+                  <fieldset><legend>Midterm examination period</legend><label>Starts<input type="date" name="midterm_start_date"></label><label>Ends<input type="date" name="midterm_end_date"></label></fieldset>
+                  <fieldset><legend>Final examination period</legend><label>Starts<input type="date" name="final_start_date"></label><label>Ends<input type="date" name="final_end_date"></label></fieldset>
+                  <button type="submit" class="primary-button">Create term</button>
+                </form>
+              </details>
+              <details class="academic-tool" id="auto-organize-tool"><summary><span>✳</span><strong>Auto Organize</strong><small>Review and edit your term structure</small></summary>
+                <form action="../assets/backend/manage_term.php" method="post" class="academic-term-form auto-organize-form">
+                  <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)($_SESSION['csrf_token'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"><input type="hidden" name="action" value="auto_organize">
+                  <label>Institution<input name="institution" maxlength="160" placeholder="University or school" required></label><label>Major or program<input name="major" maxlength="160" placeholder="Computer science" required></label><label>Term name<input name="term_name" maxlength="100" placeholder="Fall 2026" required></label>
+                  <?php if ($allUserClouds): ?><label>Academic workspace<select name="root_id"><option value="0">Create a new workspace</option><?php foreach ($allUserClouds as $rootOption): if ($rootOption['parent_id'] !== null) continue; ?><option value="<?= (int)$rootOption['id'] ?>"><?= htmlspecialchars((string)$rootOption['name'], ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?></select></label><?php endif; ?>
+                  <label>Classes or subjects, one per line<textarea name="subjects" rows="4" maxlength="2400" placeholder="Data Structures&#10;Research Methods&#10;Statistics" required></textarea></label>
+                  <fieldset class="organize-categories"><legend>Categories to add under every class</legend><?php foreach (['Notes','Assignments','Projects','Exam Prep'] as $category): ?><label><input type="checkbox" name="categories[]" value="<?= $category ?>" checked><span><?= $category ?></span></label><?php endforeach; ?></fieldset>
+                  <label>Term starts<input type="date" name="start_date"></label><label>Term ends<input type="date" name="end_date"></label>
+                  <fieldset><legend>Midterm examination period</legend><label>Starts<input type="date" name="midterm_start_date"></label><label>Ends<input type="date" name="midterm_end_date"></label></fieldset>
+                  <fieldset><legend>Final examination period</legend><label>Starts<input type="date" name="final_start_date"></label><label>Ends<input type="date" name="final_end_date"></label></fieldset>
+                  <div class="organize-preview" aria-live="polite"><strong>Review structure</strong><p>Academic workspace → term → each class → selected categories</p><ul class="organize-preview-list"></ul></div>
+                  <button type="submit" class="primary-button">Create reviewed structure</button>
+                </form>
+              </details>
+            </div>
+            <?php if (isset($_GET['academic_error'])): ?><p class="academic-form-error" role="alert">Could not save this academic setup (<?= htmlspecialchars((string)$_GET['academic_error'], ENT_QUOTES, 'UTF-8') ?>). Check dates and fields, then try again.</p><?php endif; ?>
+          </section>
+        <?php endif; ?>
+
+        <?php if (!$currentCloudId && $widgetInstances): ?><section class="sky-widgets" aria-label="Your dashboard widgets"><?php foreach($widgetInstances as $widget): if(!(int)$widget['is_visible']) continue; $type=(string)$widget['widget_type']; ?><article class="sky-widget sky-size-<?= htmlspecialchars((string)$widget['size']) ?>" data-widget-instance="<?= htmlspecialchars((string)$widget['instance_id']) ?>"><header><h2><?= htmlspecialchars(ucwords(str_replace('_',' ',$type))) ?></h2></header><?php if($type==='clock'): ?><time class="widget-clock" data-live-clock><?= date('g:i') ?></time><small><?= date('l, F j') ?></small><?php elseif($type==='tasks'): foreach(array_slice($taskPreview,0,3) as $task): ?><p><?= htmlspecialchars((string)$task['title']) ?></p><?php endforeach; if(!$taskPreview): ?><p>No open tasks.</p><?php endif; ?><a href="homepage.php#task-overview-panel">View tasks</a><?php elseif($type==='notes'): foreach(array_slice($recentNotes,0,3) as $note): ?><a href="note_editor.php?cloud_id=<?= (int)$note['cloud_id'] ?>&amp;note_id=<?= (int)$note['note_id'] ?>"><?= htmlspecialchars((string)$note['title']) ?></a><?php endforeach; if(!$recentNotes): ?><p>No notes yet.</p><?php endif; ?><?php elseif($type==='productivity'): ?><p><?= $pendingTasks ?> open tasks · <?= $taskProgress ?>% complete</p><?php elseif($type==='calendar'): ?><p><?= count($academicTerms) ?> academic terms</p><a href="calendar.php">Open calendar</a><?php elseif($type==='daily_schedule'): ?><p>Class schedule setup is available inside each class Cloud.</p><?php elseif($type==='weather'): ?><p>Forecast integration is not configured.</p><?php endif; ?></article><?php endforeach; ?></section><?php endif; ?>
 
         <section class="dashboard-card clouds-section" data-dashboard-section="clouds" <?= (!$currentCloudId && (int)$preferences['show_clouds'] === 0) ? 'hidden' : '' ?>>
           <div class="section-heading<?= $currentCloudId ? ' cloudspace-heading' : '' ?>">
             <div class="cloudspace-title">
-              <p class="eyebrow"><?= $currentCloudId ? 'YOUR WORKSPACE / CLOUD' : 'YOUR SKY' ?></p>
-              <h2><?= htmlspecialchars($currentCloudName, ENT_QUOTES, 'UTF-8') ?></h2>
+              <?php if ($currentCloudId): ?><p class="eyebrow">YOUR WORKSPACE / CLOUD</p><?php endif; ?>
+              <h2><?= htmlspecialchars($currentCloudId ? $currentCloudName : 'My Clouds', ENT_QUOTES, 'UTF-8') ?></h2>
               <?php if ($currentCloudId): ?>
                 <p class="cloudspace-summary"><?php if ($displayClouds): ?><?= count($displayClouds) ?> <?= count($displayClouds) === 1 ? 'space is' : 'spaces are' ?> organized inside this Cloud.<?php elseif ($currentDepth >= 3): ?>Keep the next task and your notes close to this Cloud.<?php else: ?>A quiet place for related spaces, notes, and next steps.<?php endif; ?></p>
               <?php else: ?>
-                <p>Everything in your Sky, organized your way.</p>
+                <p class="cloudspace-summary">Spaces for the things you want to keep close.</p>
               <?php endif; ?>
             </div>
             <?php if ($currentCloudId): ?>
-              <a href="<?= $parentCloudId ? 'homepage.php?cloud_id='.(int)$parentCloudId : 'homepage.php' ?>" class="cloud-back-link">
-                <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> Back to parent
-              </a>
+              <div class="cloud-header-actions" style="display: flex; gap: 8px; align-items: center;">
+                <a href="manage_cloud.php?id=<?= (int)$currentCloudId ?>" class="btn btn-secondary">Manage Cloud</a>
+                <?php if ($currentCloudType === 'class' || $currentCloudSchedule): ?>
+                  <button type="button" class="btn btn-secondary inline-action-btn" id="btn-edit-schedule" style="padding: 6px 12px; font-size: 12px; border-radius: 8px; display: inline-flex; align-items: center; gap: 4px;">
+                    <span class="material-symbols-outlined" style="font-size: 16px;">calendar_month</span>
+                    <?= $currentCloudSchedule ? 'Edit Schedule & Exams' : 'Set Class Schedule' ?>
+                  </button>
+                <?php endif; ?>
+                <a href="<?= $parentCloudId ? 'homepage.php?cloud_id='.(int)$parentCloudId : 'homepage.php' ?>" class="cloud-back-link">
+                  <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> Back to parent
+                </a>
+              </div>
             <?php endif; ?>
           </div>
 
-          <?php if ($currentDepth >= 3 && $currentCloudId): ?>
+          <?php if ($currentAcademicTerm): ?>
+            <aside class="term-calendar-summary" aria-label="Academic term dates">
+              <span class="term-calendar-icon" aria-hidden="true">▦</span><span><strong><?= htmlspecialchars((string)$currentAcademicTerm['term_name'], ENT_QUOTES, 'UTF-8') ?></strong><small>Term <?= $currentAcademicTerm['start_date'] ? htmlspecialchars(date('M j, Y', strtotime((string)$currentAcademicTerm['start_date'])), ENT_QUOTES, 'UTF-8') : 'start date not set' ?><?= $currentAcademicTerm['end_date'] ? ' – ' . htmlspecialchars(date('M j, Y', strtotime((string)$currentAcademicTerm['end_date'])), ENT_QUOTES, 'UTF-8') : '' ?></small></span>
+              <?php if ($currentAcademicTerm['midterm_start_date'] || $currentAcademicTerm['final_start_date']): ?><span class="term-exam-dates"><?php if ($currentAcademicTerm['midterm_start_date']): ?>Midterms <?= htmlspecialchars(date('M j', strtotime((string)$currentAcademicTerm['midterm_start_date'])), ENT_QUOTES, 'UTF-8') ?><?= $currentAcademicTerm['midterm_end_date'] ? '–' . htmlspecialchars(date('M j', strtotime((string)$currentAcademicTerm['midterm_end_date'])), ENT_QUOTES, 'UTF-8') : '' ?><?php endif; ?><?php if ($currentAcademicTerm['final_start_date']): ?><?= $currentAcademicTerm['midterm_start_date'] ? ' · ' : '' ?>Finals <?= htmlspecialchars(date('M j', strtotime((string)$currentAcademicTerm['final_start_date'])), ENT_QUOTES, 'UTF-8') ?><?= $currentAcademicTerm['final_end_date'] ? '–' . htmlspecialchars(date('M j', strtotime((string)$currentAcademicTerm['final_end_date'])), ENT_QUOTES, 'UTF-8') : '' ?><?php endif; ?></span><?php endif; ?>
+            </aside>
+          <?php endif; ?>
+
+          <?php if ($currentCloudId): ?>
             <div class="cloud-task-composer">
               <form action="../assets/backend/add_task.php" method="POST" class="task-add-form">
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)($_SESSION['csrf_token'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+                <input type="hidden" name="submission_token" value="<?= htmlspecialchars(bin2hex(random_bytes(16)), ENT_QUOTES, 'UTF-8') ?>">
                 <input type="hidden" name="cloud_id" value="<?= (int)$currentCloudId ?>">
-                <input type="text" name="title" placeholder="Add a task to this cloud..." required />
+                <input type="text" name="title" placeholder="Add a task to this cloud..." maxlength="255" required />
                 <input type="date" name="due_date" aria-label="Task due date" />
+                <select name="priority" aria-label="Task priority"><option value="medium">Medium priority</option><option value="high">High priority</option><option value="low">Low priority</option></select>
+                <input type="text" name="category" maxlength="100" placeholder="Category (optional)" aria-label="Task category" />
+                <details class="task-description-field"><summary>Add a description</summary><textarea name="description" maxlength="10000" rows="2" placeholder="Add context or a next step..."></textarea></details>
                 <button type="submit" class="primary-button">Add Task</button>
               </form>
             </div>
 
+            <nav class="task-filters" aria-label="Filter tasks">
+                <?php foreach (['open' => 'Open', 'completed' => 'Completed', 'all' => 'All'] as $filterKey => $filterLabel): ?>
+                  <a class="task-filter<?= $taskFilter === $filterKey ? ' is-active' : '' ?>" href="homepage.php?cloud_id=<?= (int)$currentCloudId ?>&amp;task_filter=<?= $filterKey ?>&amp;task_sort=<?= $taskSort ?>"<?= $taskFilter === $filterKey ? ' aria-current="page"' : '' ?>><?= $filterLabel ?></a>
+                <?php endforeach; ?>
+                <label class="task-sort-label" for="task-sort">Sort</label><select id="task-sort" class="task-sort" onchange="location.href='homepage.php?cloud_id=<?= (int)$currentCloudId ?>&amp;task_filter=<?= $taskFilter ?>&amp;task_sort='+this.value"><option value="due" <?= $taskSort === 'due' ? 'selected' : '' ?>>Due date</option><option value="priority" <?= $taskSort === 'priority' ? 'selected' : '' ?>>Priority</option></select>
+            </nav>
             <?php if (count($currentTasks) > 0): ?>
               <div class="task-list">
                 <?php foreach ($currentTasks as $task): ?>
-                  <div class="task-row">
+                  <div class="task-row" id="task-<?= (int)$task['id'] ?>">
                     <div class="task-row-main">
                       <form action="../assets/backend/toggle_task.php" method="POST">
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)($_SESSION['csrf_token'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
@@ -406,37 +569,53 @@ $conn->close();
                         <input type="hidden" name="cloud_id" value="<?= $currentCloudId ?>">
                         <input type="checkbox" onChange="this.form.submit()" <?= $task['is_completed'] ? 'checked' : '' ?> aria-label="Mark task complete" />
                       </form>
-                      <span class="task-label <?= $task['is_completed'] ? 'is-complete' : '' ?>">
-                        <?= htmlspecialchars($task['title']) ?>
-                      </span>
+                      <span class="task-label <?= $task['is_completed'] ? 'is-complete' : '' ?>"><?= htmlspecialchars((string)$task['title'], ENT_QUOTES, 'UTF-8') ?></span>
                     </div>
-                    <?php if ($task['due_date']): ?>
-                      <span class="task-due">
-                        Due: <?= htmlspecialchars($task['due_date']) ?>
-                      </span>
-                    <?php endif; ?>
+                    <form action="../assets/backend/update_task.php" method="POST" class="task-edit-form">
+                      <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)($_SESSION['csrf_token'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"><input type="hidden" name="task_id" value="<?= (int)$task['id'] ?>"><input type="hidden" name="cloud_id" value="<?= (int)$currentCloudId ?>">
+                      <label class="visually-hidden" for="task-title-<?= (int)$task['id'] ?>">Task title</label><input id="task-title-<?= (int)$task['id'] ?>" type="text" name="title" value="<?= htmlspecialchars((string)$task['title'], ENT_QUOTES, 'UTF-8') ?>" maxlength="255" required>
+                      <label class="visually-hidden" for="task-date-<?= (int)$task['id'] ?>">Due date</label><input id="task-date-<?= (int)$task['id'] ?>" type="date" name="due_date" value="<?= htmlspecialchars((string)($task['due_date'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+                      <details class="task-edit-details"><summary>Edit details</summary><textarea name="description" maxlength="10000" rows="2" aria-label="Task description"><?= htmlspecialchars((string)($task['description'] ?? ''), ENT_QUOTES, 'UTF-8') ?></textarea><select name="priority" aria-label="Priority"><option value="low" <?= $task['priority'] === 'low' ? 'selected' : '' ?>>Low</option><option value="medium" <?= $task['priority'] === 'medium' ? 'selected' : '' ?>>Medium</option><option value="high" <?= $task['priority'] === 'high' ? 'selected' : '' ?>>High</option></select><input type="text" name="category" maxlength="100" value="<?= htmlspecialchars((string)($task['category'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" placeholder="Category" aria-label="Category"></details>
+                      <button type="submit" class="task-action">Save</button>
+                    </form>
+                    <form action="../assets/backend/delete_task.php" method="POST" class="task-delete-form" onsubmit="return confirm('Delete this task?')"><input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)($_SESSION['csrf_token'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"><input type="hidden" name="task_id" value="<?= (int)$task['id'] ?>"><input type="hidden" name="cloud_id" value="<?= (int)$currentCloudId ?>"><button type="submit" class="task-delete-button" aria-label="Delete <?= htmlspecialchars((string)$task['title'], ENT_QUOTES, 'UTF-8') ?>">Delete</button></form>
                   </div>
                 <?php endforeach; ?>
               </div>
             <?php else: ?>
               <div class="cloud-task-empty">
                 <span class="eyebrow">A SMALL STEP</span>
-                <p>No tasks in this Cloud yet. Add one above whenever you&rsquo;re ready.</p>
+                <p><?= $taskFilter === 'open' ? 'No open tasks in this Cloud. Add one above whenever you&rsquo;re ready.' : ($taskFilter === 'completed' ? 'No completed tasks in this Cloud yet.' : 'No tasks in this Cloud yet. Add one above whenever you&rsquo;re ready.') ?></p>
               </div>
             <?php endif; ?>
 
-            <div class="notebook-section">
+            <div class="notebook-section" id="notebook">
               <div class="card-heading"><h2>Notebook</h2><p>Keep the notes and ideas for this Cloud together.</p></div>
-              <a href="note_editor.php?cloud_id=<?= $currentCloudId ?>" class="notebook-link">
+              <a href="note_editor.php?cloud_id=<?= $currentCloudId ?>&amp;new=1" class="notebook-link">
                 <span class="notebook-leading">
                   <span class="notebook-icon" aria-hidden="true">📝</span>
                   <span class="notebook-copy">
-                    <strong>Distraction-Free Notebook</strong>
-                    <span>Open the rich-text editor for this cloud</span>
+                    <strong>New note</strong>
+                    <span>Write in this Cloud</span>
                   </span>
                 </span>
-                <span class="notebook-action">Open notebook <span aria-hidden="true">→</span></span>
+                <span class="notebook-action" aria-hidden="true">→</span>
               </a>
+              <?php if ($currentCloudNotes || $noteQuery !== ''): ?>
+              <form class="notebook-search" method="get" action="homepage.php#notebook" role="search" aria-label="Find a note">
+                <input type="hidden" name="cloud_id" value="<?= (int)$currentCloudId ?>">
+                <input type="hidden" name="task_filter" value="<?= $taskFilter ?>">
+                <input type="hidden" name="task_sort" value="<?= $taskSort ?>">
+                <input type="search" name="note_query" maxlength="200" aria-label="Search note titles" placeholder="Search note titles" value="<?= htmlspecialchars($noteQuery, ENT_QUOTES, 'UTF-8') ?>">
+                <button type="submit" class="btn btn-secondary">Search</button>
+              </form>
+              <?php endif; ?>
+              <?php if ($noteQuery !== '' && !$currentCloudNotes): ?><p>No notes match this title.</p><?php endif; ?>
+              <div class="cloud-note-list" aria-label="Notes in this Cloud">
+                <?php foreach ($currentCloudNotes as $cloudNote): ?>
+                  <a href="note_editor.php?cloud_id=<?= (int)$currentCloudId ?>&amp;note_id=<?= (int)$cloudNote['id'] ?>" class="cloud-note-link"><span aria-hidden="true">▤</span><span><strong><?= htmlspecialchars((string)$cloudNote['title'], ENT_QUOTES, 'UTF-8') ?></strong><small>Edited <?= htmlspecialchars(date('M j, Y', strtotime((string)$cloudNote['last_updated'])), ENT_QUOTES, 'UTF-8') ?></small></span><span aria-hidden="true">→</span></a>
+                <?php endforeach; ?>
+              </div>
             </div>
 
           <?php endif; ?>
@@ -445,10 +624,9 @@ $conn->close();
             <div class="cloud-preview-grid">
               <?php foreach ($displayClouds as $cloud): ?>
                 <a href="homepage.php?cloud_id=<?= $cloud['id'] ?>" class="cloud-card-link">
-                  <div class="cloud-card-item">
-                    <div aria-hidden="true">☁</div>
+                  <div class="cloud-card-item" data-color="<?= htmlspecialchars((string)$cloud['color_theme'], ENT_QUOTES, 'UTF-8') ?>">
+                    <span class="material-symbols-outlined" aria-hidden="true">cloud</span>
                     <h3><?= htmlspecialchars($cloud['name']) ?></h3>
-                    <p>Open this cloud</p>
                   </div>
                 </a>
               <?php endforeach; ?>
@@ -459,23 +637,37 @@ $conn->close();
               <?php if (!$currentCloudId): ?>
                 <h3>No clouds yet</h3>
                 <p>Create your first cloud to give notes and tasks a calm place to land.</p>
-                <button class="primary-button inline-primary" type="button" id="btn-open-category">+ Add Your First Cloud</button>
+                <button class="primary-button inline-primary" type="button" data-open-cloud>+ Add Your First Cloud</button>
               <?php else: ?>
                 <h3>It&rsquo;s empty in here.</h3>
                 <p>Start adding things to <?= htmlspecialchars($currentCloudName) ?>.</p>
-                <?php if ($currentDepth == 2): ?>
-                  <button class="primary-button inline-primary" type="button" id="btn-open-schedule">+ Set Class Schedule</button>
-                <?php elseif ($currentDepth < 3): ?>
-                  <button class="primary-button inline-primary" type="button" id="btn-open-category">+ Add Content</button>
-                <?php endif; ?>
+                <div class="empty-cloud-actions" style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 14px;">
+                  <?php if ($currentCloudType === 'class' && !$currentCloudSchedule): ?>
+                    <button class="primary-button inline-primary" type="button" id="btn-open-schedule">📅 Set Class Schedule &amp; Exams</button>
+                  <?php endif; ?>
+                  <button class="primary-button inline-primary" type="button" id="btn-open-category-modal">+ Add Content (Notes / Tasks)</button>
+                </div>
               <?php endif; ?>
             </div>
           <?php endif; ?>
         </section>
 
-        <?php if (!$currentCloudId): ?>
+        <?php if (!$currentCloudId && $taskPreview && !in_array('tasks', $visibleWidgetTypes, true)): ?>
           <section class="dashboard-card task-overview" id="task-overview-panel" aria-label="Your next tasks">
             <div class="section-heading"><div><p class="eyebrow">SMALL STEPS COUNT</p><h2>Small Steps Count</h2></div><span class="mini-icon" aria-hidden="true">✓</span></div>
+            <details class="quick-task-disclosure"><summary>＋ Add a task</summary>
+              <?php if ($allUserClouds): ?>
+                <form action="../assets/backend/add_task.php" method="POST" class="quick-task-form">
+                  <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)($_SESSION['csrf_token'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+                  <input type="hidden" name="submission_token" value="<?= htmlspecialchars(bin2hex(random_bytes(16)), ENT_QUOTES, 'UTF-8') ?>">
+                  <label class="visually-hidden" for="quick-task-title">Task title</label><input id="quick-task-title" type="text" name="title" placeholder="What needs a small step?" maxlength="255" required>
+                  <label class="visually-hidden" for="quick-task-cloud">Cloud</label><select id="quick-task-cloud" name="cloud_id" required><?php foreach ($allUserClouds as $taskCloud): ?><option value="<?= (int)$taskCloud['id'] ?>"><?= htmlspecialchars((string)$taskCloud['name'], ENT_QUOTES, 'UTF-8') ?></option><?php endforeach; ?></select>
+                  <label class="visually-hidden" for="quick-task-date">Due date</label><input id="quick-task-date" type="date" name="due_date">
+                  <select name="priority" aria-label="Priority"><option value="medium">Medium</option><option value="high">High</option><option value="low">Low</option></select>
+                  <button type="submit" class="primary-button">Add task</button>
+                </form>
+              <?php else: ?><p class="quick-task-hint">Create a Cloud first to give this task a home. <button type="button" class="text-action" data-open-cloud>Create a Cloud</button></p><?php endif; ?>
+            </details>
             <?php if ($taskPreview): ?>
               <div class="task-list">
                 <?php foreach ($taskPreview as $task): ?>
@@ -489,12 +681,12 @@ $conn->close();
                       </form>
                       <span class="task-label"><?= htmlspecialchars((string)$task['title'], ENT_QUOTES, 'UTF-8') ?><small class="task-context"><?= htmlspecialchars((string)$task['cloud_name'], ENT_QUOTES, 'UTF-8') ?></small></span>
                     </div>
-                    <span class="task-due"><?= !empty($task['due_date']) ? htmlspecialchars(date('M j', strtotime((string)$task['due_date'])), ENT_QUOTES, 'UTF-8') : 'Whenever' ?></span>
+                    <span class="task-due"><?= !empty($task['due_date']) ? htmlspecialchars(date('M j', strtotime((string)$task['due_date'])), ENT_QUOTES, 'UTF-8') : 'Whenever' ?></span><span class="priority-chip priority-<?= htmlspecialchars((string)$task['priority'], ENT_QUOTES, 'UTF-8') ?>"><?= ucfirst((string)$task['priority']) ?></span>
                   </div>
                 <?php endforeach; ?>
               </div>
             <?php else: ?>
-              <div class="overview-empty"><span aria-hidden="true">✓</span><p>No open tasks right now</p><button type="button" class="text-action" data-open-cloud>+ Add Task</button></div>
+              <div class="overview-empty"><span aria-hidden="true">✓</span><p>No open tasks right now. Add one above whenever you&rsquo;re ready.</p></div>
             <?php endif; ?>
           </section>
         <?php endif; ?>
@@ -503,40 +695,71 @@ $conn->close();
     </div>
 
     <div class="modal-overlay" id="schedule-modal" aria-hidden="true">
-      <div class="modal schedule-modal">
+      <div class="modal schedule-modal" style="width: min(100%, 520px);">
         <button type="button" class="modal-close" id="close-schedule-modal">×</button>
         <div class="modal-icon">📅</div>
-        <h2 id="schedule-title">Set Class Schedule</h2>
-        <p class="modal-description">When is this class and when are your exams?</p>
+        <h2 id="schedule-title"><?= $currentCloudSchedule ? 'Update Academic Schedule' : 'Academic Calendar & Schedule' ?></h2>
+        <p class="modal-description">Organize this class into weekly modules and keep track of key exam periods.</p>
         
         <form action="../assets/backend/generate_schedule.php" method="POST">
           <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string)($_SESSION['csrf_token'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
           <input type="hidden" name="cloud_id" value="<?= (int)$currentCloudId ?>">
           
           <div class="settings-field">
-            <label for="class-day" style="display: block; margin-top: 16px;">Day of the class</label>
-            <select name="class_day" id="class-day" class="modal-input" style="width: 100%; margin: 8px 0 16px 0; padding: 12px; border-radius: 8px; border: 1px solid #e5e7eb;">
-              <option value="monday">Monday</option>
-              <option value="tuesday">Tuesday</option>
-              <option value="wednesday">Wednesday</option>
-              <option value="thursday">Thursday</option>
-              <option value="friday">Friday</option>
-              <option value="saturday">Saturday</option>
-              <option value="sunday">Sunday</option>
+            <label for="class-day" style="display: block; margin-top: 14px; font-weight: 600;">Day of the class</label>
+            <select name="class_day" id="class-day" class="modal-input" style="width: 100%; margin: 6px 0 14px 0;">
+              <?php
+                $selDay = $currentCloudSchedule['class_day'] ?? 'monday';
+                foreach (['monday' => 'Monday', 'tuesday' => 'Tuesday', 'wednesday' => 'Wednesday', 'thursday' => 'Thursday', 'friday' => 'Friday', 'saturday' => 'Saturday', 'sunday' => 'Sunday'] as $val => $label):
+              ?>
+                <option value="<?= $val ?>" <?= $selDay === $val ? 'selected' : '' ?>><?= $label ?></option>
+              <?php endforeach; ?>
             </select>
           </div>
 
-          <div class="settings-field">
-            <label for="midterm-week" style="display: block;">Midterm Week</label>
-            <input type="number" name="midterm_week" id="midterm-week" value="8" min="1" max="20" class="modal-input" style="width: 100%; margin: 8px 0 16px 0; padding: 12px; border-radius: 8px; border: 1px solid #e5e7eb;" />
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+            <div class="settings-field">
+              <label for="midterm-week" style="display: block; font-weight: 600;">Midterm Week</label>
+              <input type="number" name="midterm_week" id="midterm-week" value="<?= (int)($currentCloudSchedule['midterm_week'] ?? 8) ?>" min="1" max="20" class="modal-input" style="width: 100%; margin: 6px 0 12px 0;" required />
+            </div>
+
+            <div class="settings-field">
+              <label for="final-week" style="display: block; font-weight: 600;">Finals Week</label>
+              <input type="number" name="final_week" id="final-week" value="<?= (int)($currentCloudSchedule['final_week'] ?? 16) ?>" min="1" max="30" class="modal-input" style="width: 100%; margin: 6px 0 12px 0;" required />
+            </div>
           </div>
 
-          <div class="settings-field">
-            <label for="final-week" style="display: block;">Final Test Week</label>
-            <input type="number" name="final_week" id="final-week" value="16" min="1" max="30" class="modal-input" style="width: 100%; margin: 8px 0 24px 0; padding: 12px; border-radius: 8px; border: 1px solid #e5e7eb;" />
+          <div class="settings-field" style="margin-top: 6px; padding: 12px 14px; border: 1px dashed var(--line); border-radius: 12px; background: var(--surface-2);">
+            <strong style="display: block; font-size: 13px; margin-bottom: 8px;">Midterm Exam Period (Optional)</strong>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+              <div>
+                <small style="color: var(--muted); display: block; margin-bottom: 4px;">Start Date</small>
+                <input type="date" name="midterm_start_date" id="midterm-start-date" class="modal-input" value="<?= htmlspecialchars((string)($currentCloudSchedule['midterm_start_date'] ?? $currentAcademicTerm['midterm_start_date'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" style="width: 100%; margin: 0; padding: 8px 10px;" />
+              </div>
+              <div>
+                <small style="color: var(--muted); display: block; margin-bottom: 4px;">End Date</small>
+                <input type="date" name="midterm_end_date" id="midterm-end-date" class="modal-input" value="<?= htmlspecialchars((string)($currentCloudSchedule['midterm_end_date'] ?? $currentAcademicTerm['midterm_end_date'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" style="width: 100%; margin: 0; padding: 8px 10px;" />
+              </div>
+            </div>
           </div>
 
-          <button type="submit" class="primary-button">Generate Weeks</button>
+          <div class="settings-field" style="margin-top: 10px; margin-bottom: 20px; padding: 12px 14px; border: 1px dashed var(--line); border-radius: 12px; background: var(--surface-2);">
+            <strong style="display: block; font-size: 13px; margin-bottom: 8px;">Final Exam Period (Optional)</strong>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+              <div>
+                <small style="color: var(--muted); display: block; margin-bottom: 4px;">Start Date</small>
+                <input type="date" name="final_start_date" id="final-start-date" class="modal-input" value="<?= htmlspecialchars((string)($currentCloudSchedule['final_start_date'] ?? $currentAcademicTerm['final_start_date'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" style="width: 100%; margin: 0; padding: 8px 10px;" />
+              </div>
+              <div>
+                <small style="color: var(--muted); display: block; margin-bottom: 4px;">End Date</small>
+                <input type="date" name="final_end_date" id="final-end-date" class="modal-input" value="<?= htmlspecialchars((string)($currentCloudSchedule['final_end_date'] ?? $currentAcademicTerm['final_end_date'] ?? ''), ENT_QUOTES, 'UTF-8') ?>" style="width: 100%; margin: 0; padding: 8px 10px;" />
+              </div>
+            </div>
+          </div>
+
+          <button type="submit" class="primary-button" style="width: 100%;">
+            <?= $currentCloudSchedule ? 'Save Changes' : 'Generate Weekly Calendar' ?>
+          </button>
         </form>
       </div>
     </div>
@@ -721,17 +944,21 @@ $conn->close();
 
     <script src="../assets/JS/vendor/gsap.min.js?v=3.15.0"></script>
     <script src="../assets/JS/vendor/ScrollTrigger.min.js?v=3.12.5"></script>
-    <script src="../assets/JS/gsap-animations.js?v=20261105-v2"></script>
-    <script src="../assets/JS/main.js?v=20261029-v4"></script>
+    <script src="../assets/JS/gsap-animations.js?v=20261108-v7"></script>
+    <script src="../assets/JS/main.js?v=20261203"></script>
 
     
     <script>
         const isFirstTimeUser = <?php echo json_encode($isFirstTimeUser); ?>;
+        const tourNeeded = <?php echo json_encode($tourNeeded); ?>;
+
         if (isFirstTimeUser) {
-          let onboardingWasDismissed = false;
-          try { onboardingWasDismissed = localStorage.getItem('kumoOnboardingComplete') === '1'; } catch (e) {}
-          if (!onboardingWasDismissed && typeof window.kumoStartOnboarding === 'function') {
-            window.kumoStartOnboarding();
+          window.kumoStartOnboarding?.();
+        } else if (tourNeeded) {
+          if (window.kumoTour && typeof window.kumoTour.start === 'function') {
+            window.setTimeout(() => {
+              window.kumoTour.start();
+            }, 500);
           }
         }
 
@@ -770,15 +997,27 @@ $conn->close();
         });
 
         const btnOpenSchedule = document.getElementById('btn-open-schedule');
-        const btnOpenCategory = document.getElementById('btn-open-category');
+        const btnEditSchedule = document.getElementById('btn-edit-schedule');
+        const btnOpenCategory = document.getElementById('btn-open-category-modal') || document.getElementById('btn-open-category');
         const scheduleModal = document.getElementById('schedule-modal');
         const closeScheduleModal = document.getElementById('close-schedule-modal');
         const categoryModal = document.getElementById('category-modal');
         const closeCategoryModal = document.getElementById('close-category-modal');
         const saveCategoriesBtn = document.getElementById('save-categories');
 
-        if (btnOpenSchedule) {
-          btnOpenSchedule.addEventListener('click', () => window.kumoOpenModal ? window.kumoOpenModal(scheduleModal) : scheduleModal.classList.add('active'));
+        const openScheduleHandler = () => {
+          if (window.kumoOpenModal) window.kumoOpenModal(scheduleModal);
+          else if (scheduleModal) scheduleModal.classList.add('active');
+        };
+
+        if (btnOpenSchedule) btnOpenSchedule.addEventListener('click', openScheduleHandler);
+        if (btnEditSchedule) btnEditSchedule.addEventListener('click', openScheduleHandler);
+
+        if (btnOpenCategory) {
+          btnOpenCategory.addEventListener('click', () => {
+            if (window.kumoOpenModal) window.kumoOpenModal(categoryModal);
+            else if (categoryModal) categoryModal.classList.add('active');
+          });
         }
 
         if (closeScheduleModal) {
@@ -835,6 +1074,46 @@ $conn->close();
               });
             });
         }
+
+        document.querySelectorAll('[data-open-academic]').forEach(button => {
+          button.addEventListener('click', () => {
+            const panel = document.getElementById('academic-tools');
+            const detail = document.getElementById(button.dataset.openAcademic);
+            if (panel && detail) {
+              detail.open = true;
+              panel.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+              detail.querySelector('summary')?.focus({ preventScroll: true });
+            }
+          });
+        });
+
+        const organizeForm = document.querySelector('.auto-organize-form');
+        if (organizeForm) {
+          const subjectsInput = organizeForm.querySelector('[name="subjects"]');
+          const categoriesInput = organizeForm.querySelectorAll('[name="categories[]"]');
+          const previewList = organizeForm.querySelector('.organize-preview-list');
+          const refreshStructurePreview = () => {
+            const subjects = (subjectsInput.value || '').split(/[\n,]+/).map(value => value.trim()).filter(Boolean);
+            const categories = Array.from(categoriesInput).filter(input => input.checked).map(input => input.value);
+            previewList.replaceChildren(...subjects.map(subject => {
+              const item = document.createElement('li');
+              item.textContent = subject + (categories.length ? ' · ' + categories.join(', ') : '');
+              return item;
+            }));
+          };
+          subjectsInput.addEventListener('input', refreshStructurePreview);
+          categoriesInput.forEach(input => input.addEventListener('change', refreshStructurePreview));
+          refreshStructurePreview();
+        }
+    </script>
+    <dialog class="sky-editor" id="sky-editor" aria-labelledby="sky-editor-title">
+      <header><div><p class="eyebrow">YOUR PERSONAL SPACE</p><h2 id="sky-editor-title">Arrange Your Sky</h2><p>Choose a few gentle helpers. Your Clouds stay your focus.</p></div><button type="button" data-editor-close aria-label="Close editor">×</button></header>
+      <div class="sky-editor-grid"><section><h3>My Sky <small>Drag to arrange</small></h3><div class="sky-editor-active" id="sky-editor-active"></div><p class="sky-editor-empty">Choose a helper from the library when you want a little more on your home.</p></section><section><h3>Widget Library</h3><div class="sky-library"><?php foreach(['clock'=>'Clock','weather'=>'Weather','calendar'=>'Calendar','tasks'=>'Tasks','daily_schedule'=>'Daily Schedule','notes'=>'Notes Shortcuts','productivity'=>'Productivity Overview'] as $widgetType=>$widgetLabel): ?><button type="button" data-add-widget="<?= $widgetType ?>"><span class="widget-library-copy"><strong><?= $widgetLabel ?></strong><small><?= ['clock'=>'A quiet glance at the time','weather'=>'City preference only; no forecast yet','calendar'=>'Task deadlines and academic dates','tasks'=>'Your existing open tasks','daily_schedule'=>'Class schedules in your Clouds','notes'=>'Shortcuts to recent notes','productivity'=>'A small summary of your steps'][$widgetType] ?></small></span><span class="widget-library-add" aria-hidden="true">＋</span></button><?php endforeach; ?></div></section></div>
+      <footer><button type="button" id="sky-reset" class="text-action">Restore defaults</button><span id="sky-save-status" aria-live="polite"></span><button type="button" id="sky-save" class="primary-button">Save my Sky</button></footer>
+    </dialog>
+    <script>
+    (()=>{const dialog=document.getElementById('sky-editor');if(!dialog)return;let widgets=<?= json_encode(array_map(static fn($w)=>['id'=>$w['instance_id'],'type'=>$w['widget_type'],'visible'=>(bool)$w['is_visible'],'size'=>$w['size'],'config'=>$w['config']],$widgetInstances),JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT) ?>;const labels={clock:'Clock',weather:'Weather',calendar:'Calendar',tasks:'Tasks',daily_schedule:'Daily Schedule',notes:'Notes Shortcuts',productivity:'Productivity Overview'};const summaries={clock:'Local time, kept simple',weather:'City setting · no forecast available',calendar:'Task deadlines and academic dates',tasks:'A glance at your open tasks',daily_schedule:'Class schedules from your Clouds',notes:'Recent notes, ready to reopen',productivity:'Your saved task progress'};const list=document.getElementById('sky-editor-active');const empty=list.parentElement.querySelector('.sky-editor-empty');const render=()=>{list.replaceChildren(...widgets.map((w,i)=>{const row=document.createElement('article');row.draggable=true;row.dataset.index=i;row.innerHTML=`<span class="widget-grip" aria-hidden="true">⠿</span><span class="widget-active-copy"><strong>${labels[w.type]}</strong><small>${summaries[w.type]}</small></span><label>Size<select data-size="${w.id}"><option value="small" ${w.size==='small'?'selected':''}>Small</option><option value="medium" ${w.size==='medium'?'selected':''}>Medium</option><option value="wide" ${w.size==='wide'?'selected':''}>Wide</option></select></label>${w.type==='weather'?`<label>City<input data-city="${w.id}" value="${String(w.config.city||'').replace(/[&<>"']/g,'')}" placeholder="Jakarta"></label>`:''}<button type="button" data-move="-1" data-id="${w.id}" aria-label="Move ${labels[w.type]} up">↑</button><button type="button" data-move="1" data-id="${w.id}" aria-label="Move ${labels[w.type]} down">↓</button><button type="button" data-remove="${w.id}">Remove</button>`;return row;}));if(empty)empty.hidden=widgets.length>0;};
+      document.getElementById('arrange-your-sky')?.addEventListener('click',()=>{render();dialog.showModal();});dialog.querySelector('[data-editor-close]').onclick=()=>dialog.close();document.querySelectorAll('[data-add-widget]').forEach(b=>b.onclick=()=>{const type=b.dataset.addWidget;widgets.push({id:crypto.randomUUID(),type,visible:true,size:'medium',config:{}});render();});list.addEventListener('click',e=>{const rm=e.target.closest('[data-remove]');if(rm){widgets=widgets.filter(w=>w.id!==rm.dataset.remove);render();return;}const move=e.target.closest('[data-move]');if(move){const i=widgets.findIndex(w=>w.id===move.dataset.id),j=i+Number(move.dataset.move);if(j>=0&&j<widgets.length)[widgets[i],widgets[j]]=[widgets[j],widgets[i]];render();}});list.addEventListener('change',e=>{const w=widgets.find(x=>x.id===e.target.dataset.size||x.id===e.target.dataset.city);if(w){if(e.target.dataset.size)w.size=e.target.value;else w.config.city=e.target.value;}});let drag=-1;list.addEventListener('dragstart',e=>{drag=Number(e.target.closest('[data-index]')?.dataset.index);});list.addEventListener('dragover',e=>e.preventDefault());list.addEventListener('drop',e=>{e.preventDefault();const to=Number(e.target.closest('[data-index]')?.dataset.index);if(Number.isInteger(to)&&drag>=0){const [w]=widgets.splice(drag,1);widgets.splice(to,0,w);render();}});document.getElementById('sky-reset').onclick=()=>{widgets=[];render();};document.getElementById('sky-save').onclick=async()=>{const button=document.getElementById('sky-save'),status=document.getElementById('sky-save-status');if(button.disabled)return;button.disabled=true;button.textContent='Saving…';status.textContent='Saving your layout…';try{const r=await fetch('../assets/backend/save_widgets.php',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({csrf_token:<?= json_encode((string)($_SESSION['csrf_token']??'')) ?>,widgets})});const data=await r.json();if(!r.ok)throw Error(data.error||'Save failed');status.textContent='Saved';location.reload();}catch(err){status.textContent=err.message||'Could not save. Your changes are still here; try again.';}finally{button.disabled=false;button.textContent='Save my Sky';}};render();document.querySelectorAll('[data-live-clock]').forEach(el=>{const tick=()=>{const n=new Date();el.textContent=n.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});};tick();setInterval(tick,30000);});})();
     </script>
   </body>
 </html>
