@@ -1,260 +1,546 @@
 <!doctype html>
 <html lang="en">
+  <head>
+    <script src="assets/JS/theme.js?v=20261108-v5"></script>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#edf2ee" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="assets/icons/kumo_fluffy_cloud_icon.svg"
+    />
+    <title>Kumo — A Peaceful, Focused Home for Your Ideas & Studies</title>
+    <link rel="stylesheet" href="assets/css/landing.css?v=20261108-v7" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300..800;1,9..40,300..800&family=Poppins:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght@400;500;600&display=block"
+    />
+  </head>
 
-<head>
-  <script src="assets/JS/theme.js?v=20261029-v3"></script>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#edf2ee" />
-  <link rel="icon" type="image/svg+xml" href="assets/icons/kumo_fluffy_cloud_icon.svg" />
-  <title>Kumo — A peaceful home for your ideas</title>
-  <link rel="stylesheet" href="assets/css/landing.css?v=20261029-v4" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&display=swap"
-    rel="stylesheet" />
-</head>
+  <body>
+    <!-- Ambient Atmospheric Layers -->
+    <div class="landing-ambient-canvas" aria-hidden="true">
+      <div class="kumo-ambient-glow hero-glow-orb-left cloud-layer-bg-1"></div>
+      <div class="kumo-ambient-glow hero-glow-orb-right cloud-layer-bg-2"></div>
+      <div class="kumo-ambient-glow feature-glow-orb-center cloud-layer-bg-3"></div>
+    </div>
 
-<body>
-  <!-- Ambient Parallax Backdrop Canvas -->
-  <div class="landing-ambient-canvas" aria-hidden="true">
-    <div class="kumo-ambient-glow hero-glow-orb"></div>
-    <div class="kumo-ambient-glow feature-glow-orb"></div>
-    <svg class="kumo-parallax-cloud cloud-layer-bg-1" viewBox="0 0 96 68" fill="none">
-      <path
-        d="M21.56 67.08C15.59 67.08 10.5 65 6.3 60.83C2.1 56.66 0 51.59 0 45.6C0 40.11 1.88 35.24 5.63 30.98C9.38 26.73 14.05 24.44 19.63 24.13C20.7 17.15 23.91 11.38 29.26 6.83C34.6 2.28 40.82 0 47.92 0C55.91 0 62.7 2.79 68.29 8.38C73.87 13.97 76.67 20.76 76.67 28.75V33.54H79.62C84.21 33.69 88.05 35.37 91.17 38.6C94.28 41.82 95.83 45.73 95.83 50.31C95.83 55.01 94.21 58.98 90.97 62.22C87.73 65.46 83.76 67.08 79.06 67.08H21.56Z"
-        fill="currentColor" />
-    </svg>
-    <svg class="kumo-parallax-cloud cloud-layer-bg-2" viewBox="0 0 96 68" fill="none">
-      <path
-        d="M21.56 67.08C15.59 67.08 10.5 65 6.3 60.83C2.1 56.66 0 51.59 0 45.6C0 40.11 1.88 35.24 5.63 30.98C9.38 26.73 14.05 24.44 19.63 24.13C20.7 17.15 23.91 11.38 29.26 6.83C34.6 2.28 40.82 0 47.92 0C55.91 0 62.7 2.79 68.29 8.38C73.87 13.97 76.67 20.76 76.67 28.75V33.54H79.62C84.21 33.69 88.05 35.37 91.17 38.6C94.28 41.82 95.83 45.73 95.83 50.31C95.83 55.01 94.21 58.98 90.97 62.22C87.73 65.46 83.76 67.08 79.06 67.08H21.56Z"
-        fill="currentColor" />
-    </svg>
-    <svg class="kumo-parallax-cloud cloud-layer-bg-3" viewBox="0 0 96 68" fill="none">
-      <path
-        d="M21.56 67.08C15.59 67.08 10.5 65 6.3 60.83C2.1 56.66 0 51.59 0 45.6C0 40.11 1.88 35.24 5.63 30.98C9.38 26.73 14.05 24.44 19.63 24.13C20.7 17.15 23.91 11.38 29.26 6.83C34.6 2.28 40.82 0 47.92 0C55.91 0 62.7 2.79 68.29 8.38C73.87 13.97 76.67 20.76 76.67 28.75V33.54H79.62C84.21 33.69 88.05 35.37 91.17 38.6C94.28 41.82 95.83 45.73 95.83 50.31C95.83 55.01 94.21 58.98 90.97 62.22C87.73 65.46 83.76 67.08 79.06 67.08H21.56Z"
-        fill="currentColor" />
-    </svg>
-  </div>
+    <!-- Top Navigation Header -->
+    <header class="site-nav">
+      <div class="nav-container">
+        <a class="nav-logo" href="index.html" aria-label="Kumo Home">
+          <span class="logo-symbol-wrap">
+            <img
+              src="assets/icons/kumo_fluffy_cloud_symbol.svg"
+              alt=""
+              class="nav-logo-icon"
+              aria-hidden="true"
+            />
+          </span>
+          <span class="logo-text">Kumo</span>
+        </a>
 
-  <header class="site-nav">
-    <a class="nav-logo" href="index.html" aria-label="Kumo home">
-      <img src="assets/icons/kumo_fluffy_cloud_symbol.svg" alt="" class="nav-logo-icon" aria-hidden="true" />
-    </a>
-    <nav class="nav-actions" aria-label="Main navigation">
-      <a class="nav-link" href="#how-it-works">How it works</a>
-      <a class="nav-link" href="auth/login.html">Log in</a>
-      <a href="auth/register.html" class="nav-pill">Get started <span aria-hidden="true">↗</span></a>
-    </nav>
-  </header>
-
-  <main>
-    <section class="hero-section">
-      <div class="hero-copy">
-        <p class="eyebrow"><span class="eyebrow-dot"></span> A quieter way to get things done</p>
-        <h1>Your clouds<br /><em>are waiting.</em></h1>
-        <p class="subheadline">A peaceful home for your ideas. Keep class notes, tasks, and the things you want to
-          remember together—without making your day feel busier.</p>
-        <div class="hero-actions">
-          <a href="auth/register.html" class="cta-button">Make room for your ideas <span aria-hidden="true">→</span></a>
-          <a href="#how-it-works" class="secondary-link">Take a look <span aria-hidden="true">↓</span></a>
-        </div>
-        <div class="hero-note"><span aria-hidden="true">✳</span> Your space, your pace. Always.</div>
+        <nav class="nav-actions" aria-label="Main navigation">
+          <a class="nav-link" href="#features">Features</a>
+          <a class="nav-link" href="#how-it-works">How it works</a>
+          <a class="nav-link" href="#community">Community</a>
+          <div class="nav-auth-group">
+            <a class="nav-link nav-link-login" href="auth/login.html">Log in</a>
+            <a href="auth/register.html" class="nav-cta-btn">
+              <span>Get Started Free</span>
+              <span class="btn-arrow" aria-hidden="true">→</span>
+            </a>
+          </div>
+        </nav>
       </div>
+    </header>
 
-      <div class="product-preview" aria-label="Illustration of the Kumo workspace">
-        <!-- Floating depth layers with differential scroll scrub -->
-        <div class="hero-float-pill pill-clouds" aria-hidden="true">
-          <span class="pill-icon">☁</span>
-          <span>4 Clouds organized</span>
-        </div>
-        <div class="hero-float-pill pill-notes" aria-hidden="true">
-          <span class="pill-icon">✎</span>
-          <span>Lecture notes updated</span>
-        </div>
-        <div class="hero-float-pill pill-zen" aria-hidden="true">
-          <span class="pill-dot"></span>
-          <span>Focus pace</span>
-        </div>
+    <main>
+      <!-- Hero Section -->
+      <section class="hero-section">
+        <div class="hero-container">
+          <!-- Hero Header Badge & Copy -->
+          <div class="hero-badge-wrap">
+            <span class="hero-pill-badge">
+              <span class="badge-dot"></span>
+              <span
+                >A calmer way to organize classes, projects &amp; thoughts</span
+              >
+            </span>
+          </div>
 
-        <div class="preview-window">
-          <div class="preview-topbar"><span class="window-dots"><i></i><i></i><i></i></span><span
-              class="preview-wordmark">kumo <span>your sky</span></span><span class="preview-profile">K</span></div>
-          <div class="preview-body">
-            <aside class="preview-sidebar">
-              <div class="preview-sidebar-title">YOUR SKY</div>
-              <div class="preview-nav active"><span>⌂</span> My Sky</div>
-              <div class="preview-nav"><span>☁</span> Data Structures</div>
-              <div class="preview-nav nested"><span>↳</span> Week 04</div>
-              <div class="preview-nav"><span>☁</span> Personal</div>
-              <div class="preview-sidebar-rule"></div>
-              <div class="preview-sidebar-title">COMMUNITY</div>
-              <div class="preview-nav muted"><span>＋</span> Join an Atmosphere</div>
-            </aside>
-            <div class="preview-content">
-              <div class="preview-greeting">
-                <div><span class="preview-kicker">MONDAY, OCTOBER 19</span>
-                  <h2>A little progress<br />goes a long way.</h2>
-                  <p>Your clouds are waiting. Pick up where you left off.</p>
-                </div><span class="preview-weather" aria-hidden="true">☁</span>
+          <h1 class="hero-title">
+            Give your mind<br />
+            <span class="gradient-text">room to breathe.</span>
+          </h1>
+
+          <p class="hero-subtitle">
+            Kumo combines the serenity of a digital garden with the quiet power
+            of spatial organization. Keep class notes, exam timelines, projects,
+            and personal reflections naturally grouped—without the noise.
+          </p>
+
+          <div class="hero-cta-group">
+            <a href="auth/register.html" class="cta-primary-btn">
+              <span>Create Your Free Sky</span>
+              <span class="btn-arrow-icon" aria-hidden="true">→</span>
+            </a>
+            <a href="#how-it-works" class="cta-secondary-btn">
+              <span class="material-symbols-outlined icon-small"
+                >play_circle</span
+              >
+              <span>Explore the experience</span>
+            </a>
+          </div>
+
+          <div class="hero-trust-bar">
+            <span class="trust-item"
+              ><span class="check-icon">✓</span> Free for students &amp;
+              individuals</span
+            >
+            <span class="trust-item"
+              ><span class="check-icon">✓</span> Zero clutter, private by
+              design</span
+            >
+            <span class="trust-item"
+              ><span class="check-icon">✓</span> Works seamlessly across all
+              devices</span
+            >
+          </div>
+
+          <!-- Interactive Workspace Showcase Device -->
+          <div
+            class="hero-showcase-stage"
+            aria-label="Kumo Workspace Interface Preview"
+          >
+            <!-- Floating Accent Micro-Cards -->
+            <div class="floating-pill pill-tag-1" aria-hidden="true">
+              <span class="pill-icon-box">☁</span>
+              <div>
+                <strong>Computer Science III</strong>
+                <small>3 Notes · 2 Tasks due</small>
               </div>
-              <div class="preview-stats">
-                <div><span>Clouds</span><strong>04</strong></div>
-                <div><span>Open tasks</span><strong>03</strong></div>
-                <div><span>Notes saved</span><strong>12</strong></div>
+            </div>
+
+            <div class="floating-pill pill-tag-2" aria-hidden="true">
+              <span class="pill-icon-box pill-icon-green">✓</span>
+              <div>
+                <strong>Midterm Week 08</strong>
+                <small>Exam dates synced</small>
               </div>
-              <div class="preview-lower">
-                <div class="preview-panel">
-                  <div class="preview-panel-heading"><span>Coming up</span><span>•••</span></div>
-                  <div class="preview-task"><i></i>
-                    <div><strong>Review lecture notes</strong><small>Data Structures</small></div><time>Today</time>
+            </div>
+
+            <div class="floating-pill pill-tag-3" aria-hidden="true">
+              <span class="pill-dot-pulse"></span>
+              <span>Focus Mode Active</span>
+            </div>
+
+            <!-- Glassmorphic App Frame -->
+            <div class="showcase-window-frame">
+              <!-- App Window Topbar -->
+              <div class="showcase-topbar">
+                <div class="window-controls">
+                  <span class="dot dot-close"></span>
+                  <span class="dot dot-min"></span>
+                  <span class="dot dot-expand"></span>
+                </div>
+                <div class="showcase-search-pill">
+                  <span class="search-lens">⌕</span>
+                  <span>Search your classes, clouds, notes...</span>
+                  <kbd>⌘K</kbd>
+                </div>
+                <div class="showcase-user-pill">
+                  <span class="user-avatar-mini">A</span>
+                  <span>Alex's Sky</span>
+                </div>
+              </div>
+
+              <!-- App Window Body -->
+              <div class="showcase-body">
+                <!-- Left Mini Rail -->
+                <aside class="showcase-sidebar">
+                  <div class="sidebar-group-title">YOUR WORKSPACES</div>
+                  <div class="sidebar-item active">
+                    <span class="sidebar-icon">⌂</span>
+                    <span>My Sky</span>
                   </div>
-                  <div class="preview-task"><i></i>
-                    <div><strong>Finish practice questions</strong><small>Discrete Mathematics</small></div>
-                    <time>Wed</time>
+                  <div class="sidebar-item">
+                    <span class="sidebar-icon">☁</span>
+                    <span>Computer Science III</span>
+                  </div>
+                  <div class="sidebar-item nested">
+                    <span class="sidebar-sub-bullet">↳</span>
+                    <span>Week 08: Midterms</span>
+                  </div>
+                  <div class="sidebar-item">
+                    <span class="sidebar-icon">☁</span>
+                    <span>Linear Algebra</span>
+                  </div>
+                  <div class="sidebar-item">
+                    <span class="sidebar-icon">☁</span>
+                    <span>Product Design Studio</span>
+                  </div>
+
+                  <div class="sidebar-divider"></div>
+
+                  <div class="sidebar-group-title">QUICK TOOLS</div>
+                  <div class="sidebar-item">
+                    <span class="sidebar-icon">📅</span>
+                    <span>Exam Schedule</span>
+                  </div>
+                  <div class="sidebar-item">
+                    <span class="sidebar-icon">⚙</span>
+                    <span>Workspace Settings</span>
+                  </div>
+                </aside>
+
+                <!-- Main Dashboard Canvas -->
+                <div class="showcase-main-content">
+                  <!-- Briefing Banner -->
+                  <div class="showcase-briefing-card">
+                    <div class="briefing-left">
+                      <span class="briefing-kicker">MONDAY, MIDTERM TERM</span>
+                      <h3>Good afternoon, Alex.</h3>
+                      <p>
+                        You have 2 exam dates scheduled and 3 tasks planned for
+                        this week.
+                      </p>
+                    </div>
+                    <div class="briefing-stats-row">
+                      <div class="stat-pill-box">
+                        <strong>5</strong>
+                        <span>Active Clouds</span>
+                      </div>
+                      <div class="stat-pill-box">
+                        <strong>82%</strong>
+                        <span>Weekly Pace</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Showcase Cloud Cards Grid -->
+                  <div class="showcase-clouds-grid">
+                    <div class="preview-cloud-card">
+                      <div class="card-icon-badge">☁</div>
+                      <h4>Computer Science III</h4>
+                      <p>Binary trees, AVL rotations &amp; complexity</p>
+                      <div class="card-meta-chips">
+                        <span class="chip-tag">4 Notes</span>
+                        <span class="chip-tag chip-due">Midterm Nov 12</span>
+                      </div>
+                    </div>
+
+                    <div class="preview-cloud-card">
+                      <div class="card-icon-badge">📐</div>
+                      <h4>Linear Algebra</h4>
+                      <p>Matrix eigenvectors &amp; inner products</p>
+                      <div class="card-meta-chips">
+                        <span class="chip-tag">6 Notes</span>
+                        <span class="chip-tag">Problem Set #4</span>
+                      </div>
+                    </div>
+
+                    <div class="preview-cloud-card">
+                      <div class="card-icon-badge">🎨</div>
+                      <h4>Product Design Studio</h4>
+                      <p>Fluid spring motion curves &amp; token maps</p>
+                      <div class="card-meta-chips">
+                        <span class="chip-tag">12 Notes</span>
+                        <span class="chip-tag chip-active">Active</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Today's Focus Preview Strip -->
+                  <div class="showcase-tasks-preview">
+                    <div class="tasks-preview-header">
+                      <strong>Today's Focus</strong>
+                      <span class="view-all-link">3 of 4 done</span>
+                    </div>
+                    <div class="preview-task-item completed">
+                      <span class="task-checkbox checked">✓</span>
+                      <span class="task-name"
+                        >Review AVL deletion balance algorithm</span
+                      >
+                      <span class="task-cloud-tag">CS III</span>
+                    </div>
+                    <div class="preview-task-item">
+                      <span class="task-checkbox"></span>
+                      <span class="task-name"
+                        >Submit Matrix Proof Set #4 on vector spaces</span
+                      >
+                      <span class="task-cloud-tag">Linear Algebra</span>
+                    </div>
                   </div>
                 </div>
-                <div class="preview-panel preview-cloud-panel">
-                  <div class="preview-panel-heading"><span>Recent spaces</span><span>↗</span></div>
-                  <div class="preview-cloud"><span>☁</span>
-                    <div><strong>Data Structures</strong><small>Updated just now</small></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Value Proposition Banner Strip -->
+      <section class="quote-strip" id="how-it-works">
+        <div class="quote-container">
+          <p class="quote-kicker">A DIFFERENT PHILOSOPHY</p>
+          <h2 class="quote-headline">
+            &ldquo;Most productivity tools shout at you with alerts and complex
+            tables.<br />
+            <strong>Kumo is built to whisper.</strong>&rdquo;
+          </h2>
+          <span class="quote-author"
+            >Thoughtfully crafted for deep thinkers, students, and focused
+            creators</span
+          >
+        </div>
+      </section>
+
+      <!-- Bento Features Section -->
+      <section class="features-section" id="features">
+        <div class="section-container">
+          <div class="section-header-center">
+            <p class="section-eyebrow">DESIGNED WITH CARE</p>
+            <h2 class="section-title">Everything you need to think clearly.</h2>
+            <p class="section-subtitle">
+              Say goodbye to endless folders, clutter, and notification
+              overload. Experience the tranquility of modular, spatial
+              organization.
+            </p>
+          </div>
+
+          <!-- Bento Grid -->
+          <div class="bento-grid">
+            <!-- Bento 1: Spatial Clouds -->
+            <div class="bento-card bento-span-2">
+              <div class="bento-badge">☁ SPATIAL CLOUDS</div>
+              <h3 class="bento-title">
+                Structure that mirrors your actual mind.
+              </h3>
+              <p class="bento-desc">
+                Organize classes, semesters, internships, or side projects into
+                calm hierarchical Clouds. Each space holds its own notes,
+                milestones, and documents without cross-polluting your focus.
+              </p>
+              <div class="bento-illustration bento-illustration-clouds">
+                <div class="nested-cloud-preview">
+                  <div class="nested-cloud-bubble active">
+                    <span class="bubble-icon">🎓</span>
+                    <div>
+                      <strong>University / Semester 1</strong>
+                      <small>4 Classes · 18 Notes</small>
+                    </div>
                   </div>
-                  <div class="preview-cloud"><span>☁</span>
-                    <div><strong>Personal</strong><small>Updated yesterday</small></div>
+                  <div class="nested-arrow">↳</div>
+                  <div class="nested-cloud-bubble">
+                    <span class="bubble-icon">📘</span>
+                    <div>
+                      <strong>Data Structures &amp; Algorithms</strong>
+                      <small>Weekly modules &amp; exam deadlines</small>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Bento 2: Academic Schedules -->
+            <div class="bento-card">
+              <div class="bento-badge">📅 ACADEMIC CALENDARS</div>
+              <h3 class="bento-title">Automatic exam &amp; week mapping.</h3>
+              <p class="bento-desc">
+                Input class days, midterm, and finals week ranges. Kumo
+                automatically generates clean weekly milestones with dates
+                clearly labeled.
+              </p>
+              <div class="bento-illustration bento-illustration-calendar">
+                <div class="calendar-timeline-mini">
+                  <div class="timeline-step done">
+                    <span>W01</span><small>Syllabus</small>
+                  </div>
+                  <div class="timeline-step done">
+                    <span>W04</span><small>Quiz 1</small>
+                  </div>
+                  <div class="timeline-step highlight">
+                    <span>W08</span><small>Midterms</small>
+                  </div>
+                  <div class="timeline-step">
+                    <span>W16</span><small>Finals</small>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Bento 3: Distraction-Free Notes -->
+            <div class="bento-card">
+              <div class="bento-badge">✎ CALM EDITOR</div>
+              <h3 class="bento-title">Notes that invite deep thought.</h3>
+              <p class="bento-desc">
+                A distraction-free writing environment formatted for study
+                notes, lecture summaries, code snippets, and creative outlines.
+              </p>
+              <div class="bento-illustration bento-illustration-editor">
+                <div class="editor-mini-preview">
+                  <span class="editor-title-line"
+                    >Tree Rotations in Binary Trees</span
+                  >
+                  <span class="editor-text-line"
+                    >1. Single left rotation preserves in-order BST
+                    properties...</span
+                  >
+                  <div class="editor-tag-group">
+                    <span class="editor-tag">#algorithms</span>
+                    <span class="editor-tag">#exam-review</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Bento 4: Grounded Tasks -->
+            <div class="bento-card bento-span-2">
+              <div class="bento-badge">✓ CONTEXTUAL TASKS</div>
+              <h3 class="bento-title">
+                Next steps that never lose their context.
+              </h3>
+              <p class="bento-desc">
+                Tasks aren't dumped into a generic endless todo list. Each task
+                lives inside its relevant Cloud workspace, always carrying its
+                due date, related notes, and context.
+              </p>
+              <div class="bento-illustration bento-illustration-tasks">
+                <div class="task-pill-grid">
+                  <div class="bento-task-pill">
+                    <span class="check-box checked">✓</span>
+                    <span>Read Chapter 4 on Dynamic Programming</span>
+                    <span class="task-due-chip">Done</span>
+                  </div>
+                  <div class="bento-task-pill">
+                    <span class="check-box">○</span>
+                    <span>Implement AVL tree self-balancing methods</span>
+                    <span class="task-due-chip chip-urgent">Tomorrow</span>
+                  </div>
+                  <div class="bento-task-pill">
+                    <span class="check-box">○</span>
+                    <span>Prepare practice midterm exam questions</span>
+                    <span class="task-due-chip">In 4 days</span>
                   </div>
                 </div>
               </div>
             </div>
           </div>
         </div>
-        <div class="preview-caption"><span class="caption-mark">✳</span><span>A little structure. A little breathing
-            room.</span></div>
-      </div>
-    </section>
+      </section>
 
-    <section class="intro-strip" id="how-it-works"><span class="strip-label">A space for the things on your mind</span>
-      <p>Not another thing to keep up with.<br /><strong>A place to put things down.</strong></p><span
-        class="strip-mark" aria-hidden="true">↘</span>
-    </section>
-
-    <section class="feature-section" id="how-it-works-showcase">
-      <div class="section-intro">
-        <p class="eyebrow">MADE FOR YOUR EVERYDAY</p>
-        <h2>Everything has<br /><em>a place to land.</em></h2>
-        <p>Keep the pieces of your day connected, while leaving enough room to think.</p>
-        <div class="story-progress" aria-hidden="true">
-          <span class="story-dot active" data-step="0"></span>
-          <span class="story-dot" data-step="1"></span>
-          <span class="story-dot" data-step="2"></span>
-          <span class="story-step-text">Depth Layer 01 / 03</span>
-        </div>
-      </div>
-
-      <div class="feature-stage" aria-hidden="true">
-        <!-- Story Card 1: Clouds -->
-        <div class="story-card card-1 active">
-          <div class="story-card-top">
-            <span class="story-chip cloud-chip">☁ SPATIAL STRUCTURE</span>
-            <span class="story-num">01</span>
+      <!-- Community Atmosphere Strip -->
+      <section class="atmosphere-section" id="community">
+        <div class="atmosphere-card">
+          <div class="atmosphere-content">
+            <p class="section-eyebrow">QUIET CO-WORKING</p>
+            <h2 class="atmosphere-title">Introducing Atmospheres</h2>
+            <p class="atmosphere-desc">
+              Study and work alongside others without social media pressure.
+              Join ambient focus rooms, share curated study clouds, and find
+              quiet motivation.
+            </p>
+            <p class="atmosphere-desc">
+              NOTE. this feature is still a work in progress along with other
+              cool features, but we are so excited to share it with you soon.
+            </p>
+            <div class="atmosphere-actions">
+              <a href="auth/register.html" class="cta-primary-btn">
+                <span>Join the Atmosphere</span>
+                <span class="btn-arrow-icon" aria-hidden="true">→</span>
+              </a>
+            </div>
           </div>
-          <h3>Clouds for every dimension</h3>
-          <p>From university lectures to personal creative projects, partition your life into peaceful skies.</p>
-          <div class="story-visual visual-clouds">
-            <div class="story-cloud-item active-cloud"><span>☁</span>
-              <div><strong>Data Structures</strong><small>3 notes · 2 tasks</small></div><em>Active</em>
-            </div>
-            <div class="story-cloud-item"><span>☁</span>
-              <div><strong>Design Systems</strong><small>8 notes · 1 task</small></div><em>Synced</em>
-            </div>
-            <div class="story-cloud-item"><span>☁</span>
-              <div><strong>Personal Sky</strong><small>14 notes</small></div><em>Quiet</em>
+          <div class="atmosphere-visual" aria-hidden="true">
+            <div class="avatar-orbit-cluster">
+              <span class="orbit-center-cloud">☁</span>
+              <span class="orbiting-user user-1">🎓</span>
+              <span class="orbiting-user user-2">💼</span>
+              <span class="orbiting-user user-3">🎨</span>
+              <span class="orbiting-user user-4">📚</span>
             </div>
           </div>
         </div>
+      </section>
 
-        <!-- Story Card 2: Notes -->
-        <div class="story-card card-2">
-          <div class="story-card-top">
-            <span class="story-chip note-chip">✎ DEEP NOTES</span>
-            <span class="story-num">02</span>
+      <!-- Bottom CTA Card -->
+      <section class="closing-cta-section">
+        <div class="closing-cta-card">
+          <div class="closing-badge">BEGIN YOUR JOURNEY</div>
+          <h2 class="closing-title">Ready for a peaceful workspace?</h2>
+          <p class="closing-subtitle">
+            Join thousands of students, researchers, and creators who have
+            reclaimed their mental space with Kumo.
+          </p>
+          <div class="closing-cta-row">
+            <a href="auth/register.html" class="cta-primary-btn cta-large">
+              <span>Get Started with Kumo Free</span>
+              <span class="btn-arrow-icon" aria-hidden="true">→</span>
+            </a>
           </div>
-          <h3>Words that stay with you</h3>
-          <p>Capture thoughts in distraction-free clarity. Clean typography that lets ideas breathe.</p>
-          <div class="story-visual visual-notes">
-            <div class="story-note-preview">
-              <span class="note-kicker">DATA STRUCTURES / WEEK 04</span>
-              <h4>Binary Search Trees &amp; Balance</h4>
-              <p>Tree rotations preserve in-order invariant while keeping height bounded at O(log n)...</p>
-              <div class="note-tags"><span>#lecture</span><span>#midterm-prep</span></div>
-            </div>
-          </div>
+          <small class="closing-note"
+            >No credit card required · Set up in under 60 seconds</small
+          >
+        </div>
+      </section>
+    </main>
+
+    <!-- Polished Footer -->
+    <footer class="site-footer">
+      <div class="footer-container">
+        <div class="footer-brand-col">
+          <a class="footer-logo" href="index.html">
+            <img
+              src="assets/icons/kumo_fluffy_cloud_symbol.svg"
+              alt=""
+              class="footer-logo-icon"
+              aria-hidden="true"
+            />
+            <span class="footer-brand-name">Kumo</span>
+          </a>
+          <p class="footer-mission">
+            A calm, intentional digital garden for your notes, schedules, and
+            ideas.
+          </p>
+          <span class="copyright-tag"
+            >© 2026 Kumo Workspace. All rights reserved.</span
+          >
         </div>
 
-        <!-- Story Card 3: Tasks -->
-        <div class="story-card card-3">
-          <div class="story-card-top">
-            <span class="story-chip task-chip">✓ GROUNDED TASKS</span>
-            <span class="story-num">03</span>
+        <div class="footer-links-group">
+          <div class="footer-col">
+            <strong>Product</strong>
+            <a href="#features">Features</a>
+            <a href="#how-it-works">How it works</a>
+            <a href="auth/register.html">Sign Up</a>
+            <a href="auth/login.html">Sign In</a>
           </div>
-          <h3>Context, not just a checklist</h3>
-          <p>Tasks live directly alongside the Cloud they belong to, never lost in a void.</p>
-          <div class="story-visual visual-tasks">
-            <div class="story-task-item done"><i>✓</i><span>Problem set 3 complete</span><small>Data Structures</small>
-            </div>
-            <div class="story-task-item"><i>○</i><span>Review AVL rotation cases</span><small>Today</small></div>
-            <div class="story-task-item"><i>○</i><span>Sketch wireframe components</span><small>Tomorrow</small></div>
+          <div class="footer-col">
+            <strong>Community</strong>
+            <a href="#community">Atmospheres</a>
+            <a href="auth/login.html">Study Rooms</a>
+            <a href="auth/register.html">Student Discounts</a>
+          </div>
+          <div class="footer-col">
+            <strong>Security &amp; Legal</strong>
+            <a href="auth/login.html">Privacy First</a>
+            <a href="auth/login.html">Data Security</a>
+            <a href="auth/login.html">Terms of Service</a>
           </div>
         </div>
       </div>
+    </footer>
 
-      <div class="feature-list">
-        <article class="feature-row">
-          <div class="feature-number">01</div>
-          <div class="feature-icon cloud-feature" aria-hidden="true">☁</div>
-          <div class="feature-copy">
-            <h3>Clouds for every part of life</h3>
-            <p>Create spaces for classes, projects, and personal plans. Nest things into a structure that makes sense to
-              you.</p>
-          </div><span class="feature-arrow" aria-hidden="true">↗</span>
-        </article>
-        <article class="feature-row">
-          <div class="feature-number">02</div>
-          <div class="feature-icon note-feature" aria-hidden="true">✎</div>
-          <div class="feature-copy">
-            <h3>Notes that stay close</h3>
-            <p>Keep the details, quick thoughts, and study notes you want to come back to, right where they belong.</p>
-          </div><span class="feature-arrow" aria-hidden="true">↗</span>
-        </article>
-        <article class="feature-row">
-          <div class="feature-number">03</div>
-          <div class="feature-icon task-feature" aria-hidden="true">✓</div>
-          <div class="feature-copy">
-            <h3>Tasks with a little more context</h3>
-            <p>Track what needs doing and keep upcoming work connected to the Cloud it belongs to.</p>
-          </div><span class="feature-arrow" aria-hidden="true">↗</span>
-        </article>
-      </div>
-    </section>
-
-    <section class="closing-section">
-      <div class="closing-ambient-glow" aria-hidden="true"></div>
-      <div>
-        <p class="eyebrow">START WITH ONE CLOUD</p>
-        <h2>Make a little space<br />for what matters.</h2>
-        <p>Build your own corner of Kumo, one idea at a time.</p>
-      </div>
-      <a href="auth/register.html" class="cta-button">Create your account <span aria-hidden="true">→</span></a>
-    </section>
-  </main>
-  <footer class="site-footer"><a class="footer-logo" href="index.html"><img
-        src="assets/icons/kumo_fluffy_cloud_symbol.svg" alt="" class="footer-logo-icon" aria-hidden="true" /><img
-        src="assets/icons/Kumo.svg" alt="Kumo" /></a><span>A peaceful home for your ideas.</span>
-    <div><a href="auth/login.html">Log in</a><a href="auth/register.html">Sign up</a></div><small>© Kumo</small>
-  </footer>
-  <script src="assets/JS/vendor/gsap.min.js?v=3.15.0"></script>
-  <script src="assets/JS/vendor/ScrollTrigger.min.js?v=3.12.5"></script>
-  <script src="assets/JS/gsap-animations.js?v=20261105-v2"></script>
-</body>
-
+    <!-- Scripts -->
+    <script src="assets/JS/vendor/gsap.min.js?v=3.15.0"></script>
+    <script src="assets/JS/vendor/ScrollTrigger.min.js?v=3.12.5"></script>
+    <script src="assets/JS/gsap-animations.js?v=20261108-v7"></script>
+  </body>
 </html>

@@ -52,5 +52,5 @@ $messages = [
   </div></div></div>
     <script src="../assets/JS/vendor/gsap.min.js?v=3.15.0"></script>
     <script src="../assets/JS/vendor/ScrollTrigger.min.js?v=3.12.5"></script>
-    <script src="../assets/JS/gsap-animations.js?v=20261105-v2"></script>
+    <script src="../assets/JS/gsap-animations.js?v=20261108-v6"></script>
 </body></html>

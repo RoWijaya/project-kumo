@@ -51,5 +51,5 @@ CREATE TABLE IF NOT EXISTS user_preferences (
     CONSTRAINT fk_user_preferences_user FOREIGN KEY (user_id) REFERENCES userdata(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 6. Mark existing accounts as verified (backward compatibility so legacy accounts are not locked out)
-UPDATE userdata SET email_verified_at = NOW() WHERE email_verified_at IS NULL;
+-- Preserve verification state. Legacy accounts without a recorded verification
+-- timestamp can request a verification email through the normal account flow.

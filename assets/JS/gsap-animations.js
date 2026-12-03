@@ -23,10 +23,12 @@
   const mm = gsap.matchMedia();
 
   // Helper to query visible, non-hidden elements
-  const visible = (selector, root = document) =>
-    Array.from(root.querySelectorAll(selector)).filter(
+  const visible = (selector, root = document) => {
+    if (!root || typeof root.querySelectorAll !== "function") return [];
+    return Array.from(root.querySelectorAll(selector)).filter(
       (el) => !el.closest("[hidden]") && el.getClientRects().length > 0
     );
+  };
 
   // Subtle accessible entrance helper
   const entrance = (elements, vars = {}) => {
@@ -88,8 +90,8 @@
         const introTl = gsap.timeline({ defaults: { duration: 0.52, ease: "power2.out" } });
         introTl
           .fromTo(".site-nav", { autoAlpha: 0, y: -8 }, { autoAlpha: 1, y: 0, clearProps: "opacity,visibility,transform" })
-          .fromTo(visible(".hero-copy > *"), { autoAlpha: 0, y: 12 }, { autoAlpha: 1, y: 0, stagger: 0.06, clearProps: "opacity,visibility,transform" }, "<0.1")
-          .fromTo(".product-preview", { autoAlpha: 0, y: 16, scale: 0.98 }, { autoAlpha: 1, y: 0, scale: 1, duration: 0.65, clearProps: "opacity,visibility" }, "<0.08");
+          .fromTo(visible(".hero-title, .hero-subtitle, .hero-cta-group, .hero-trust-bar"), { autoAlpha: 0, y: 12 }, { autoAlpha: 1, y: 0, stagger: 0.06, clearProps: "opacity,visibility,transform" }, "<0.1")
+          .fromTo(".hero-showcase-stage", { autoAlpha: 0, y: 16, scale: 0.98 }, { autoAlpha: 1, y: 0, scale: 1, duration: 0.65, clearProps: "opacity,visibility" }, "<0.08");
 
         if (isDesktop) {
           introTl.fromTo(
@@ -104,7 +106,7 @@
         const bgCloud1 = document.querySelector(".cloud-layer-bg-1");
         const bgCloud2 = document.querySelector(".cloud-layer-bg-2");
         const bgCloud3 = document.querySelector(".cloud-layer-bg-3");
-        const heroGlow = document.querySelector(".hero-glow-orb");
+        const heroGlow = document.querySelector(".hero-glow-orb-left");
 
         if (bgCloud1) {
           gsap.to(bgCloud1, {
@@ -164,8 +166,8 @@
         }
 
         // C. Hero Foreground & Layered Parallax
-        const heroCopy = document.querySelector(".hero-copy");
-        const previewEl = document.querySelector(".product-preview");
+        const heroCopy = document.querySelector(".hero-title");
+        const previewEl = document.querySelector(".hero-showcase-stage");
 
         if (heroCopy) {
           gsap.to(heroCopy, {
@@ -198,9 +200,9 @@
 
           // Floating badges with independent differential speeds
           if (isDesktop) {
-            const pillClouds = previewEl.querySelector(".pill-clouds");
-            const pillNotes = previewEl.querySelector(".pill-notes");
-            const pillZen = previewEl.querySelector(".pill-zen");
+            const pillClouds = previewEl.querySelector(".pill-tag-1");
+            const pillNotes = previewEl.querySelector(".pill-tag-2");
+            const pillZen = previewEl.querySelector(".pill-tag-3");
 
             if (pillClouds) {
               gsap.to(pillClouds, {
@@ -248,8 +250,8 @@
             }
 
             // Preview window internal depth layers
-            const previewStats = previewEl.querySelector(".preview-stats");
-            const previewLower = previewEl.querySelector(".preview-lower");
+            const previewStats = previewEl.querySelector(".showcase-briefing-card");
+            const previewLower = previewEl.querySelector(".showcase-clouds-grid");
             if (previewStats) {
               gsap.to(previewStats, {
                 y: -18,
@@ -276,6 +278,23 @@
             }
           }
         }
+
+        // Bento illustrations drift at separate rates while the reader scrolls.
+        document.querySelectorAll(".bento-card").forEach((card, index) => {
+          gsap.to(card, {
+            y: (index % 2 === 0 ? -22 : 18) * (isDesktop ? 1 : 0.45),
+            ease: "none",
+            scrollTrigger: { trigger: card, start: "top bottom", end: "bottom top", scrub: 0.8 },
+          });
+        });
+        document.querySelectorAll(".bento-illustration").forEach((illustration, index) => {
+          gsap.to(illustration, {
+            y: isDesktop ? (index % 2 ? 34 : -38) : (index % 2 ? 12 : -14),
+            scale: isDesktop ? 1.035 : 1.015,
+            ease: "none",
+            scrollTrigger: { trigger: illustration.closest(".bento-card"), start: "top bottom", end: "bottom top", scrub: 1.1 },
+          });
+        });
 
         // D. Intro Strip Subtle Kinetic Scrub
         const introStrip = document.querySelector(".intro-strip");
